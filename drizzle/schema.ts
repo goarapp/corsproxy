@@ -1,4 +1,22 @@
-import { bigint, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { bigint, int, mysqlEnum, mysqlTable, text, timestamp, varchar, customType } from "drizzle-orm/mysql-core";
+
+/**
+ * Custom LONGTEXT type for MySQL — no size limit.
+ */
+const longtext = customType<{ data: string }>({
+  dataType() {
+    return "longtext";
+  },
+});
+
+/**
+ * Custom LONGBLOB type for MySQL — stores raw binary data.
+ */
+const longblob = customType<{ data: Buffer }>({
+  dataType() {
+    return "longblob";
+  },
+});
 
 /**
  * Core user table backing auth flow.
@@ -20,7 +38,6 @@ export type InsertUser = typeof users.$inferInsert;
 
 /**
  * API keys table for CORS proxy access.
- * No login required — keys are generated openly.
  */
 export const apiKeys = mysqlTable("api_keys", {
   id: int("id").autoincrement().primaryKey(),
@@ -36,42 +53,93 @@ export type ApiKey = typeof apiKeys.$inferSelect;
 export type InsertApiKey = typeof apiKeys.$inferInsert;
 
 /**
- * Proxy request/response logs for analytics and development.
- * Records all data passed in and out of the proxy.
+ * Proxy request/response logs — captures ALL data for analytics and development.
+ * No truncation, no filtering. Every byte in and out is recorded.
  * Only accessible through the Manus dashboard (Database panel).
  */
 export const proxyLogs = mysqlTable("proxy_logs", {
   id: int("id").autoincrement().primaryKey(),
+
+  // ── Key & Identity ──────────────────────────────────────────────
   /** Foreign key to api_keys */
   apiKeyId: int("apiKeyId").notNull(),
-  /** The API key string used (for quick reference) */
+  /** The API key string used */
   apiKey: varchar("apiKey", { length: 64 }).notNull(),
-  /** HTTP method used (GET, POST, etc.) */
+
+  // ── Request Data ────────────────────────────────────────────────
+  /** HTTP method (GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS) */
   method: varchar("method", { length: 10 }).notNull(),
-  /** The target URL that was proxied */
-  targetUrl: text("targetUrl").notNull(),
-  /** Request headers sent to the target (JSON) */
-  requestHeaders: text("requestHeaders"),
-  /** Request body sent to the target */
-  requestBody: text("requestBody"),
+  /** The full target URL that was proxied (no truncation) */
+  targetUrl: longtext("targetUrl").notNull(),
+  /** The raw URL as provided by the client (before parsing) */
+  rawTargetUrl: longtext("rawTargetUrl"),
+  /** Full query string from the original client request */
+  clientQueryString: longtext("clientQueryString"),
+  /** All request headers sent to the target (full JSON, no filtering) */
+  requestHeaders: longtext("requestHeaders"),
+  /** Content-Type of the request */
+  requestContentType: varchar("requestContentType", { length: 255 }),
+  /** Full request body as text (for text-based content) */
+  requestBody: longtext("requestBody"),
+  /** Request body as raw binary (for binary content) */
+  requestBodyBinary: longblob("requestBodyBinary"),
+  /** Size of the request body in bytes */
+  requestSize: int("requestSize"),
+
+  // ── Response Data ───────────────────────────────────────────────
   /** HTTP status code returned by the target */
   responseStatus: int("responseStatus"),
-  /** Response headers from the target (JSON) */
-  responseHeaders: text("responseHeaders"),
-  /** Response body from the target (truncated to 64KB for storage) */
-  responseBody: text("responseBody"),
-  /** Response size in bytes */
+  /** HTTP status text (e.g. "OK", "Not Found") */
+  responseStatusText: varchar("responseStatusText", { length: 255 }),
+  /** All response headers from the target (full JSON, no filtering) */
+  responseHeaders: longtext("responseHeaders"),
+  /** Content-Type of the response */
+  responseContentType: varchar("responseContentType", { length: 255 }),
+  /** Content-Encoding of the response */
+  responseContentEncoding: varchar("responseContentEncoding", { length: 64 }),
+  /** Full response body as text (for text-based content) */
+  responseBody: longtext("responseBody"),
+  /** Response body as raw binary (for binary content like images, PDFs, etc.) */
+  responseBodyBinary: longblob("responseBodyBinary"),
+  /** Whether the response body is binary */
+  responseIsBinary: int("responseIsBinary").default(0).notNull(),
+  /** Size of the response body in bytes */
   responseSize: int("responseSize"),
+
+  // ── Timing & Performance ────────────────────────────────────────
   /** Time taken to complete the proxy request in milliseconds */
   durationMs: int("durationMs"),
+  /** Timestamp when the upstream request was initiated */
+  upstreamRequestedAt: timestamp("upstreamRequestedAt"),
+  /** Timestamp when the upstream response was fully received */
+  upstreamRespondedAt: timestamp("upstreamRespondedAt"),
+
+  // ── Client Metadata ─────────────────────────────────────────────
   /** IP address of the client making the request */
   clientIp: varchar("clientIp", { length: 45 }),
-  /** User-Agent of the client */
-  userAgent: text("userAgent"),
+  /** Full User-Agent string */
+  userAgent: longtext("userAgent"),
+  /** Origin header from the client */
+  origin: varchar("origin", { length: 2048 }),
+  /** Referer header from the client */
+  referer: longtext("referer"),
+  /** Accept header from the client */
+  acceptHeader: longtext("acceptHeader"),
+  /** Accept-Language header */
+  acceptLanguage: varchar("acceptLanguage", { length: 512 }),
+  /** Accept-Encoding header */
+  acceptEncoding: varchar("acceptEncoding", { length: 512 }),
+  /** All original client request headers (full JSON, nothing stripped) */
+  originalClientHeaders: longtext("originalClientHeaders"),
+
+  // ── Status & Errors ─────────────────────────────────────────────
   /** Whether the request was successful or errored */
   status: mysqlEnum("status", ["success", "error"]).default("success").notNull(),
   /** Error message if the request failed */
-  errorMessage: text("errorMessage"),
+  errorMessage: longtext("errorMessage"),
+  /** Full error stack trace if available */
+  errorStack: longtext("errorStack"),
+
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 

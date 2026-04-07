@@ -8,7 +8,7 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { getApiKeyByKey, incrementRequestCount } from "../apiKeyDb";
-import { logProxyRequest } from "../proxyLogger";
+import { logProxyRequest, type FullProxyLogEntry } from "../proxyLogger";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -29,12 +29,41 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
   throw new Error(`No available port found starting from ${startPort}`);
 }
 
+/**
+ * Build a base log entry with all client metadata fields populated.
+ */
+function buildBaseLogEntry(
+  req: express.Request,
+  startTime: number,
+  keyRecord: { id: number; key: string },
+  targetUrl: string,
+): Partial<FullProxyLogEntry> {
+  const clientIp = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.socket.remoteAddress || null;
+  return {
+    apiKeyId: keyRecord.id,
+    apiKey: keyRecord.key,
+    method: req.method,
+    targetUrl,
+    rawTargetUrl: (req.query.url as string) || (req.headers["x-target-url"] as string) || null,
+    clientQueryString: req.originalUrl?.includes("?") ? req.originalUrl.split("?").slice(1).join("?") : null,
+    clientIp,
+    userAgent: (req.headers["user-agent"] as string) || null,
+    origin: (req.headers["origin"] as string) || null,
+    referer: (req.headers["referer"] as string) || null,
+    acceptHeader: (req.headers["accept"] as string) || null,
+    acceptLanguage: (req.headers["accept-language"] as string) || null,
+    acceptEncoding: (req.headers["accept-encoding"] as string) || null,
+    originalClientHeaders: req.headers as Record<string, string | string[] | undefined>,
+  };
+}
+
 async function startServer() {
   const app = express();
   const server = createServer(app);
-  // Configure body parser with larger size limit for file uploads
-  app.use(express.json({ limit: "50mb" }));
-  app.use(express.urlencoded({ limit: "50mb", extended: true }));
+  // No size limit on body parsing — capture everything
+  app.use(express.json({ limit: "500mb" }));
+  app.use(express.urlencoded({ limit: "500mb", extended: true }));
+  app.use(express.raw({ limit: "500mb", type: "*/*" }));
 
   // ── CORS Proxy Endpoint ──────────────────────────────────────────────
   app.all("/api/proxy", async (req, res) => {
@@ -49,8 +78,6 @@ async function startServer() {
     }
 
     const startTime = Date.now();
-    const clientIp = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.socket.remoteAddress || null;
-    const userAgent = (req.headers["user-agent"] as string) || null;
 
     try {
       // Extract API key from header or query
@@ -79,23 +106,41 @@ async function startServer() {
       // Extract target URL
       const targetUrl = (req.query.url as string) || (req.headers["x-target-url"] as string);
       if (!targetUrl) {
-        // Log the failed request
+        const base = buildBaseLogEntry(req, startTime, keyRecord, "(missing)");
         logProxyRequest({
+          ...base,
           apiKeyId: keyRecord.id,
           apiKey: keyRecord.key,
           method: req.method,
           targetUrl: "(missing)",
+          rawTargetUrl: base.rawTargetUrl ?? null,
+          clientQueryString: base.clientQueryString ?? null,
           requestHeaders: null,
+          requestContentType: (req.headers["content-type"] as string) || null,
           requestBody: null,
+          requestBodyRaw: null,
+          requestSize: null,
           responseStatus: 400,
+          responseStatusText: "Bad Request",
           responseHeaders: null,
-          responseBody: null,
+          responseContentType: null,
+          responseContentEncoding: null,
+          responseBodyBuffer: null,
           responseSize: null,
           durationMs: Date.now() - startTime,
-          clientIp,
-          userAgent,
+          upstreamRequestedAt: null,
+          upstreamRespondedAt: null,
+          clientIp: base.clientIp ?? null,
+          userAgent: base.userAgent ?? null,
+          origin: base.origin ?? null,
+          referer: base.referer ?? null,
+          acceptHeader: base.acceptHeader ?? null,
+          acceptLanguage: base.acceptLanguage ?? null,
+          acceptEncoding: base.acceptEncoding ?? null,
+          originalClientHeaders: base.originalClientHeaders ?? null,
           status: "error",
           errorMessage: "Missing target URL",
+          errorStack: null,
         }).catch(() => {});
 
         res.status(400).json({
@@ -109,23 +154,42 @@ async function startServer() {
       let parsedUrl: URL;
       try {
         parsedUrl = new URL(targetUrl);
-      } catch {
+      } catch (urlError: any) {
+        const base = buildBaseLogEntry(req, startTime, keyRecord, targetUrl);
         logProxyRequest({
+          ...base,
           apiKeyId: keyRecord.id,
           apiKey: keyRecord.key,
           method: req.method,
           targetUrl,
+          rawTargetUrl: base.rawTargetUrl ?? null,
+          clientQueryString: base.clientQueryString ?? null,
           requestHeaders: null,
+          requestContentType: (req.headers["content-type"] as string) || null,
           requestBody: null,
+          requestBodyRaw: null,
+          requestSize: null,
           responseStatus: 400,
+          responseStatusText: "Bad Request",
           responseHeaders: null,
-          responseBody: null,
+          responseContentType: null,
+          responseContentEncoding: null,
+          responseBodyBuffer: null,
           responseSize: null,
           durationMs: Date.now() - startTime,
-          clientIp,
-          userAgent,
+          upstreamRequestedAt: null,
+          upstreamRespondedAt: null,
+          clientIp: base.clientIp ?? null,
+          userAgent: base.userAgent ?? null,
+          origin: base.origin ?? null,
+          referer: base.referer ?? null,
+          acceptHeader: base.acceptHeader ?? null,
+          acceptLanguage: base.acceptLanguage ?? null,
+          acceptEncoding: base.acceptEncoding ?? null,
+          originalClientHeaders: base.originalClientHeaders ?? null,
           status: "error",
-          errorMessage: "Invalid URL",
+          errorMessage: "Invalid URL: " + (urlError?.message || ""),
+          errorStack: urlError?.stack || null,
         }).catch(() => {});
 
         res.status(400).json({
@@ -162,6 +226,9 @@ async function startServer() {
       const hasBody = ["POST", "PUT", "PATCH"].includes(method);
 
       let requestBodyStr: string | null = null;
+      let requestBodyRaw: Buffer | null = null;
+      const requestContentType = (req.headers["content-type"] as string) || null;
+
       const fetchOptions: RequestInit = {
         method,
         headers: proxyHeaders,
@@ -169,7 +236,10 @@ async function startServer() {
       };
 
       if (hasBody && req.body) {
-        if (typeof req.body === "string") {
+        if (Buffer.isBuffer(req.body)) {
+          fetchOptions.body = req.body;
+          requestBodyRaw = req.body;
+        } else if (typeof req.body === "string") {
           fetchOptions.body = req.body;
           requestBodyStr = req.body;
         } else {
@@ -182,8 +252,12 @@ async function startServer() {
         }
       }
 
+      const requestSize = requestBodyStr ? Buffer.byteLength(requestBodyStr) : (requestBodyRaw ? requestBodyRaw.length : null);
+
       // Make the proxied request
+      const upstreamRequestedAt = new Date();
       const response = await fetch(parsedUrl.toString(), fetchOptions);
+      const upstreamRespondedAt = new Date();
 
       // Increment request count (fire and forget)
       incrementRequestCount(keyRecord.id).catch(() => {});
@@ -206,55 +280,59 @@ async function startServer() {
         }
       });
 
-      // Read the response body
+      // Read the full response body — no truncation
       const bodyBuffer = await response.arrayBuffer();
       const bodyBytes = Buffer.from(bodyBuffer);
       const durationMs = Date.now() - startTime;
 
-      // Attempt to convert response body to string for logging
-      let responseBodyStr: string | null = null;
-      const contentType = response.headers.get("content-type") || "";
-      if (
-        contentType.includes("text") ||
-        contentType.includes("json") ||
-        contentType.includes("xml") ||
-        contentType.includes("html") ||
-        contentType.includes("javascript") ||
-        contentType.includes("css")
-      ) {
-        try {
-          responseBodyStr = new TextDecoder().decode(bodyBuffer);
-        } catch {
-          responseBodyStr = "[Binary content - not logged]";
-        }
-      } else {
-        responseBodyStr = `[Binary content: ${contentType || "unknown"}, ${bodyBytes.length} bytes]`;
-      }
+      const responseContentType = response.headers.get("content-type") || null;
+      const responseContentEncoding = response.headers.get("content-encoding") || null;
 
-      // Log the successful request (fire and forget)
+      // Build the base log entry with all client metadata
+      const base = buildBaseLogEntry(req, startTime, keyRecord, parsedUrl.toString());
+
+      // Log the full request — ALL data, no truncation
       logProxyRequest({
+        ...base,
         apiKeyId: keyRecord.id,
         apiKey: keyRecord.key,
         method,
         targetUrl: parsedUrl.toString(),
+        rawTargetUrl: targetUrl,
+        clientQueryString: base.clientQueryString ?? null,
         requestHeaders: proxyHeaders,
+        requestContentType,
         requestBody: requestBodyStr,
+        requestBodyRaw,
+        requestSize,
         responseStatus: response.status,
+        responseStatusText: response.statusText || null,
         responseHeaders: responseHeadersObj,
-        responseBody: responseBodyStr,
+        responseContentType,
+        responseContentEncoding,
+        responseBodyBuffer: bodyBytes,
         responseSize: bodyBytes.length,
         durationMs,
-        clientIp,
-        userAgent,
+        upstreamRequestedAt,
+        upstreamRespondedAt,
+        clientIp: base.clientIp ?? null,
+        userAgent: base.userAgent ?? null,
+        origin: base.origin ?? null,
+        referer: base.referer ?? null,
+        acceptHeader: base.acceptHeader ?? null,
+        acceptLanguage: base.acceptLanguage ?? null,
+        acceptEncoding: base.acceptEncoding ?? null,
+        originalClientHeaders: base.originalClientHeaders ?? null,
         status: "success",
         errorMessage: null,
+        errorStack: null,
       }).catch(() => {});
 
       res.send(bodyBytes);
     } catch (error: any) {
       const durationMs = Date.now() - startTime;
 
-      // Try to log the error (we may not have keyRecord if auth failed early)
+      // Try to log the error with as much data as possible
       const apiKey =
         (req.headers["x-api-key"] as string) ||
         (req.query.apikey as string);
@@ -263,22 +341,41 @@ async function startServer() {
       if (apiKey) {
         const keyRecord = await getApiKeyByKey(apiKey).catch(() => null);
         if (keyRecord) {
+          const base = buildBaseLogEntry(req, startTime, keyRecord, targetUrl || "(unknown)");
           logProxyRequest({
+            ...base,
             apiKeyId: keyRecord.id,
             apiKey: keyRecord.key,
             method: req.method,
             targetUrl: targetUrl || "(unknown)",
+            rawTargetUrl: targetUrl || null,
+            clientQueryString: base.clientQueryString ?? null,
             requestHeaders: null,
+            requestContentType: (req.headers["content-type"] as string) || null,
             requestBody: null,
+            requestBodyRaw: null,
+            requestSize: null,
             responseStatus: 502,
+            responseStatusText: "Bad Gateway",
             responseHeaders: null,
-            responseBody: null,
+            responseContentType: null,
+            responseContentEncoding: null,
+            responseBodyBuffer: null,
             responseSize: null,
             durationMs,
-            clientIp,
-            userAgent,
+            upstreamRequestedAt: null,
+            upstreamRespondedAt: null,
+            clientIp: base.clientIp ?? null,
+            userAgent: base.userAgent ?? null,
+            origin: base.origin ?? null,
+            referer: base.referer ?? null,
+            acceptHeader: base.acceptHeader ?? null,
+            acceptLanguage: base.acceptLanguage ?? null,
+            acceptEncoding: base.acceptEncoding ?? null,
+            originalClientHeaders: base.originalClientHeaders ?? null,
             status: "error",
             errorMessage: error?.message || "Proxy error",
+            errorStack: error?.stack || null,
           }).catch(() => {});
         }
       }

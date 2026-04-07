@@ -15,3 +15,8 @@
 - [x] Logging helper to insert proxy log records
 - [x] Integrate logging into /api/proxy endpoint
 - [x] Test logging end-to-end
+- [x] Update proxy_logs schema to LONGTEXT for unlimited body storage
+- [x] Remove all truncation and filtering from logger
+- [x] Capture binary response bodies as LONGBLOB
+- [x] Add additional metadata fields (content-type, encoding, full raw URL, query params)
+- [x] Test full data capture end-to-end
