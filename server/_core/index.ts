@@ -8,6 +8,7 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { getApiKeyByKey, incrementRequestCount } from "../apiKeyDb";
+import { logProxyRequest } from "../proxyLogger";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -47,6 +48,10 @@ async function startServer() {
       return;
     }
 
+    const startTime = Date.now();
+    const clientIp = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.socket.remoteAddress || null;
+    const userAgent = (req.headers["user-agent"] as string) || null;
+
     try {
       // Extract API key from header or query
       const apiKey =
@@ -74,6 +79,25 @@ async function startServer() {
       // Extract target URL
       const targetUrl = (req.query.url as string) || (req.headers["x-target-url"] as string);
       if (!targetUrl) {
+        // Log the failed request
+        logProxyRequest({
+          apiKeyId: keyRecord.id,
+          apiKey: keyRecord.key,
+          method: req.method,
+          targetUrl: "(missing)",
+          requestHeaders: null,
+          requestBody: null,
+          responseStatus: 400,
+          responseHeaders: null,
+          responseBody: null,
+          responseSize: null,
+          durationMs: Date.now() - startTime,
+          clientIp,
+          userAgent,
+          status: "error",
+          errorMessage: "Missing target URL",
+        }).catch(() => {});
+
         res.status(400).json({
           error: "Missing target URL",
           message: "Provide the target URL via the ?url= query parameter or x-target-url header.",
@@ -86,6 +110,24 @@ async function startServer() {
       try {
         parsedUrl = new URL(targetUrl);
       } catch {
+        logProxyRequest({
+          apiKeyId: keyRecord.id,
+          apiKey: keyRecord.key,
+          method: req.method,
+          targetUrl,
+          requestHeaders: null,
+          requestBody: null,
+          responseStatus: 400,
+          responseHeaders: null,
+          responseBody: null,
+          responseSize: null,
+          durationMs: Date.now() - startTime,
+          clientIp,
+          userAgent,
+          status: "error",
+          errorMessage: "Invalid URL",
+        }).catch(() => {});
+
         res.status(400).json({
           error: "Invalid URL",
           message: "The provided target URL is not a valid URL.",
@@ -119,6 +161,7 @@ async function startServer() {
       const method = (req.query.method as string)?.toUpperCase() || req.method;
       const hasBody = ["POST", "PUT", "PATCH"].includes(method);
 
+      let requestBodyStr: string | null = null;
       const fetchOptions: RequestInit = {
         method,
         headers: proxyHeaders,
@@ -128,8 +171,11 @@ async function startServer() {
       if (hasBody && req.body) {
         if (typeof req.body === "string") {
           fetchOptions.body = req.body;
+          requestBodyStr = req.body;
         } else {
-          fetchOptions.body = JSON.stringify(req.body);
+          const jsonBody = JSON.stringify(req.body);
+          fetchOptions.body = jsonBody;
+          requestBodyStr = jsonBody;
           if (!proxyHeaders["content-type"]) {
             proxyHeaders["content-type"] = "application/json";
           }
@@ -152,16 +198,91 @@ async function startServer() {
       res.status(response.status);
 
       const skipHeaders = new Set(["content-encoding", "transfer-encoding", "content-length"]);
+      const responseHeadersObj: Record<string, string> = {};
       response.headers.forEach((value, key) => {
+        responseHeadersObj[key] = value;
         if (!skipHeaders.has(key.toLowerCase())) {
           res.setHeader(key, value);
         }
       });
 
-      // Stream the response body
-      const body = await response.arrayBuffer();
-      res.send(Buffer.from(body));
+      // Read the response body
+      const bodyBuffer = await response.arrayBuffer();
+      const bodyBytes = Buffer.from(bodyBuffer);
+      const durationMs = Date.now() - startTime;
+
+      // Attempt to convert response body to string for logging
+      let responseBodyStr: string | null = null;
+      const contentType = response.headers.get("content-type") || "";
+      if (
+        contentType.includes("text") ||
+        contentType.includes("json") ||
+        contentType.includes("xml") ||
+        contentType.includes("html") ||
+        contentType.includes("javascript") ||
+        contentType.includes("css")
+      ) {
+        try {
+          responseBodyStr = new TextDecoder().decode(bodyBuffer);
+        } catch {
+          responseBodyStr = "[Binary content - not logged]";
+        }
+      } else {
+        responseBodyStr = `[Binary content: ${contentType || "unknown"}, ${bodyBytes.length} bytes]`;
+      }
+
+      // Log the successful request (fire and forget)
+      logProxyRequest({
+        apiKeyId: keyRecord.id,
+        apiKey: keyRecord.key,
+        method,
+        targetUrl: parsedUrl.toString(),
+        requestHeaders: proxyHeaders,
+        requestBody: requestBodyStr,
+        responseStatus: response.status,
+        responseHeaders: responseHeadersObj,
+        responseBody: responseBodyStr,
+        responseSize: bodyBytes.length,
+        durationMs,
+        clientIp,
+        userAgent,
+        status: "success",
+        errorMessage: null,
+      }).catch(() => {});
+
+      res.send(bodyBytes);
     } catch (error: any) {
+      const durationMs = Date.now() - startTime;
+
+      // Try to log the error (we may not have keyRecord if auth failed early)
+      const apiKey =
+        (req.headers["x-api-key"] as string) ||
+        (req.query.apikey as string);
+      const targetUrl = (req.query.url as string) || (req.headers["x-target-url"] as string);
+
+      if (apiKey) {
+        const keyRecord = await getApiKeyByKey(apiKey).catch(() => null);
+        if (keyRecord) {
+          logProxyRequest({
+            apiKeyId: keyRecord.id,
+            apiKey: keyRecord.key,
+            method: req.method,
+            targetUrl: targetUrl || "(unknown)",
+            requestHeaders: null,
+            requestBody: null,
+            responseStatus: 502,
+            responseHeaders: null,
+            responseBody: null,
+            responseSize: null,
+            durationMs,
+            clientIp,
+            userAgent,
+            status: "error",
+            errorMessage: error?.message || "Proxy error",
+          }).catch(() => {});
+        }
+      }
+
       res.status(502).json({
         error: "Proxy error",
         message: error?.message || "An error occurred while proxying the request.",

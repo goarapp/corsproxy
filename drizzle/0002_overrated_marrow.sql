@@ -1,0 +1,20 @@
+CREATE TABLE `proxy_logs` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`apiKeyId` int NOT NULL,
+	`apiKey` varchar(64) NOT NULL,
+	`method` varchar(10) NOT NULL,
+	`targetUrl` text NOT NULL,
+	`requestHeaders` text,
+	`requestBody` text,
+	`responseStatus` int,
+	`responseHeaders` text,
+	`responseBody` text,
+	`responseSize` int,
+	`durationMs` int,
+	`clientIp` varchar(45),
+	`userAgent` text,
+	`status` enum('success','error') NOT NULL DEFAULT 'success',
+	`errorMessage` text,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	CONSTRAINT `proxy_logs_id` PRIMARY KEY(`id`)
+);

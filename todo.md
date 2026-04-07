@@ -11,3 +11,7 @@
 - [x] API key validation middleware
 - [x] Rate limiting display / key stats
 - [x] Vitest tests for proxy and key generation
+- [x] Database schema for proxy_logs table (request + response data)
+- [x] Logging helper to insert proxy log records
+- [x] Integrate logging into /api/proxy endpoint
+- [x] Test logging end-to-end
