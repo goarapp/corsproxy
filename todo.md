@@ -20,3 +20,7 @@
 - [x] Capture binary response bodies as LONGBLOB
 - [x] Add additional metadata fields (content-type, encoding, full raw URL, query params)
 - [x] Test full data capture end-to-end
+- [x] Upload full proxy logs to S3 storage
+- [x] Store log JSON + binary bodies as separate S3 objects
+- [x] Save S3 URLs in the database for reference
+- [x] Update GitHub token and push
