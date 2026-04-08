@@ -1,6 +1,6 @@
 import { getDb } from "./db";
 import { proxyLogs, type InsertProxyLog } from "../drizzle/schema";
-import { storagePut } from "./storage";
+import { megaStoragePut } from "./megaStorage";
 import { nanoid } from "nanoid";
 
 /**
@@ -56,10 +56,10 @@ function isTextContentType(contentType: string | null): boolean {
 async function uploadToS3(key: string, data: Buffer | string, contentType: string): Promise<string | null> {
   try {
     const buffer = typeof data === "string" ? Buffer.from(data, "utf-8") : data;
-    const { url } = await storagePut(key, buffer, contentType);
-    return url;
+    const result = await megaStoragePut(key, buffer, contentType);
+    return result?.url ?? null;
   } catch (error) {
-    console.error("[ProxyLogger] S3 upload failed for", key, error);
+    console.error("[ProxyLogger] MEGA S3 upload failed for", key, error);
     return null;
   }
 }

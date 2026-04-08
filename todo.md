@@ -24,3 +24,7 @@
 - [x] Store log JSON + binary bodies as separate S3 objects
 - [x] Save S3 URLs in the database for reference
 - [x] Update GitHub token and push
+- [x] Add MEGA S3 credentials as environment secrets
+- [x] Create custom S3 storage module using AWS SDK with MEGA endpoint
+- [x] Update proxy logger to use MEGA S3 instead of Manus built-in
+- [x] Test MEGA S3 uploads end-to-end
