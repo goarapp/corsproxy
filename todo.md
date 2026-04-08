@@ -28,3 +28,12 @@
 - [x] Create custom S3 storage module using AWS SDK with MEGA endpoint
 - [x] Update proxy logger to use MEGA S3 instead of Manus built-in
 - [x] Test MEGA S3 uploads end-to-end
+- [x] Rebrand project name to NULL Proxys
+- [x] Update landing page hero and copy
+- [x] Add About page
+- [x] Add Privacy Policy page
+- [x] Add Terms of Service page
+- [x] Add License page (MIT)
+- [x] Add footer with links to all pages
+- [x] Test CORS proxy with multiple scenarios
+- [ ] Deploy to production

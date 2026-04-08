@@ -169,15 +169,12 @@ print(data)`;
             <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
               <Globe className="w-4 h-4 text-primary-foreground" />
             </div>
-            <span className="text-sm font-semibold tracking-tight">CORS Proxy</span>
+            <span className="text-sm font-semibold tracking-tight">NULL Proxys</span>
           </div>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={scrollToDocs}
-              className="text-xs text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md transition-colors"
-            >
-              Docs
-            </button>
+          <div className="flex items-center gap-3">
+            <a href="/about" className="text-xs text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md transition-colors">About</a>
+            <a href="/privacy" className="text-xs text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md transition-colors">Privacy</a>
+            <a href="/license" className="text-xs text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md transition-colors">License</a>
             <Button
               size="sm"
               onClick={scrollToKeyGen}
@@ -623,21 +620,22 @@ print(data)`;
                 <Globe className="w-3.5 h-3.5 text-primary-foreground" />
               </div>
               <span className="text-xs font-medium text-muted-foreground">
-                CORS Proxy — Open Source
+                NULL Proxys — Open Source
               </span>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-6">
+              <a href="/about" className="text-xs text-muted-foreground hover:text-foreground transition-colors">About</a>
+              <a href="/privacy" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Privacy</a>
+              <a href="/terms" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Terms</a>
+              <a href="/license" className="text-xs text-muted-foreground hover:text-foreground transition-colors">License</a>
               <a
-                href="https://github.com"
+                href="https://github.com/Abcvvpro/cors-proxy"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Github className="w-4 h-4" />
               </a>
-              <span className="text-xs text-muted-foreground">
-                MIT License
-              </span>
             </div>
           </div>
         </div>
