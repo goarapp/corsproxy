@@ -145,3 +145,25 @@ export const proxyLogs = mysqlTable("proxy_logs", {
 
 export type ProxyLog = typeof proxyLogs.$inferSelect;
 export type InsertProxyLog = typeof proxyLogs.$inferInsert;
+
+/**
+ * Proxy sessions — groups requests by API key with 5-minute idle timeout.
+ * When no requests for 5 mins, the session is flushed to S3 and cleared.
+ */
+export const proxySessions = mysqlTable("proxy_sessions", {
+  id: int("id").autoincrement().primaryKey(),
+  apiKeyId: int("apiKeyId").notNull(),
+  apiKey: varchar("apiKey", { length: 64 }).notNull(),
+  sessionId: varchar("sessionId", { length: 64 }).notNull().unique(),
+  logIds: longtext("logIds"),
+  s3Url: longtext("s3Url"),
+  requestCount: int("requestCount").default(0).notNull(),
+  totalRequestBytes: bigint("totalRequestBytes", { mode: "number" }).default(0).notNull(),
+  totalResponseBytes: bigint("totalResponseBytes", { mode: "number" }).default(0).notNull(),
+  startedAt: timestamp("startedAt").defaultNow().notNull(),
+  endedAt: timestamp("endedAt"),
+  lastActivityAt: timestamp("lastActivityAt").defaultNow().notNull(),
+});
+
+export type ProxySession = typeof proxySessions.$inferSelect;
+export type InsertProxySession = typeof proxySessions.$inferInsert;

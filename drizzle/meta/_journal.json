@@ -29,6 +29,27 @@
       "when": 1775574237170,
       "tag": "0003_round_johnny_blaze",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1777489293155,
+      "tag": "0004_left_taskmaster",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1777872039398,
+      "tag": "0005_remarkable_stephen_strange",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1778001424621,
+      "tag": "0006_stiff_lady_bullseye",
+      "breakpoints": true
     }
   ]
 }

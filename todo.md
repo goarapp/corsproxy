@@ -28,3 +28,7 @@
 - [x] Create custom S3 storage module using AWS SDK with MEGA endpoint
 - [x] Update proxy logger to use MEGA S3 instead of Manus built-in
 - [x] Test MEGA S3 uploads end-to-end
+- [x] Refactor logging to capture exact request/response data (not full HTML)
+- [x] Implement session-based logging with 5-minute idle timeout
+- [x] Auto-flush sessions to database and S3 on inactivity
+- [ ] Deploy to production

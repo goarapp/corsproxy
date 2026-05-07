@@ -9,6 +9,7 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { getApiKeyByKey, incrementRequestCount } from "../apiKeyDb";
 import { logProxyRequest, type FullProxyLogEntry } from "../proxyLogger";
+import { getOrCreateSession, addLogToSession } from "../sessionManager";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -292,7 +293,7 @@ async function startServer() {
       const base = buildBaseLogEntry(req, startTime, keyRecord, parsedUrl.toString());
 
       // Log the full request — ALL data, no truncation
-      logProxyRequest({
+      const logPromise = logProxyRequest({
         ...base,
         apiKeyId: keyRecord.id,
         apiKey: keyRecord.key,
@@ -326,7 +327,12 @@ async function startServer() {
         status: "success",
         errorMessage: null,
         errorStack: null,
-      }).catch(() => {});
+      });
+
+      // Add to session (fire-and-forget) — logProxyRequest returns void, so we just track it
+      logPromise.catch(() => {});
+      const sessionId = getOrCreateSession(keyRecord.id, keyRecord.key);
+      addLogToSession(sessionId, 0, requestSize || 0, bodyBytes.length);
 
       res.send(bodyBytes);
     } catch (error: any) {
