@@ -694,7 +694,7 @@ print(data)`;
                 <Globe className="w-3.5 h-3.5 text-primary-foreground" />
               </div>
               <span className="text-xs font-medium text-muted-foreground">
-                CORS Proxy — Open Source
+                corsproxy — Multi-Protocol Proxy Stack
               </span>
             </div>
             <div className="flex items-center gap-4">
