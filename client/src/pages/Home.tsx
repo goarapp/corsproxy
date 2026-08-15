@@ -121,10 +121,10 @@ export default function Home() {
 
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
 
-  const curlExample = `curl "${baseUrl}/api/proxy?url=https://api.example.com/data&apikey=YOUR_API_KEY"`;
+  const curlExample = `curl "${baseUrl}/api/proxy/https://api.example.com/data?apikey=YOUR_API_KEY"`;
 
   const jsExample = `const response = await fetch(
-  "${baseUrl}/api/proxy?url=" + encodeURIComponent("https://api.example.com/data"),
+  "${baseUrl}/api/proxy/https://api.example.com/data",
   {
     headers: {
       "x-api-key": "YOUR_API_KEY"
@@ -138,18 +138,15 @@ console.log(data);`;
   const pythonExample = `import requests
 
 response = requests.get(
-    "${baseUrl}/api/proxy",
-    params={
-        "url": "https://api.example.com/data",
-        "apikey": "YOUR_API_KEY"
-    }
+    "${baseUrl}/api/proxy/https://api.example.com/data",
+    headers={"x-api-key": "YOUR_API_KEY"}
 )
 
 data = response.json()
 print(data)`;
 
   const postExample = `const response = await fetch(
-  "${baseUrl}/api/proxy?url=" + encodeURIComponent("https://api.example.com/data"),
+  "${baseUrl}/api/proxy/https://api.example.com/data",
   {
     method: "POST",
     headers: {
@@ -410,7 +407,7 @@ print(data)`;
                 <span className="text-[0.6875rem] font-mono font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded">
                   ALL
                 </span>
-                <code className="text-sm font-mono text-foreground">/api/proxy</code>
+                <code className="text-sm font-mono text-foreground">/api/proxy/:targetUrl</code>
               </div>
               <div className="space-y-3 text-sm">
                 <div className="grid grid-cols-[120px_1fr] gap-2">
@@ -418,10 +415,18 @@ print(data)`;
                   <div className="space-y-1.5">
                     <div>
                       <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground">
+                        path URL
+                      </code>
+                      <span className="text-xs text-muted-foreground ml-2">
+                        Put the target directly after /api/proxy/ (recommended)
+                      </span>
+                    </div>
+                    <div>
+                      <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground">
                         url
                       </code>
                       <span className="text-xs text-muted-foreground ml-2">
-                        Target URL to proxy (required)
+                        Legacy query-form target URL (optional)
                       </span>
                     </div>
                     <div>
@@ -438,6 +443,14 @@ print(data)`;
                       </code>
                       <span className="text-xs text-muted-foreground ml-2">
                         Override HTTP method (optional)
+                      </span>
+                    </div>
+                    <div>
+                      <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground">
+                        render=true
+                      </code>
+                      <span className="text-xs text-muted-foreground ml-2">
+                        Execute JavaScript and return the final HTML DOM for GET/HEAD
                       </span>
                     </div>
                   </div>

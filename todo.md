@@ -32,3 +32,10 @@
 - [x] Implement session-based logging with 5-minute idle timeout
 - [x] Auto-flush sessions to database and S3 on inactivity
 - [ ] Deploy to production
+- [x] Add path-based proxy URLs at /api/proxy/:targetUrl
+- [x] Add opt-in JavaScript rendering with render=true for GET/HEAD
+- [x] Keep legacy query/header target URL support
+- [x] Add Chromium runtime configuration for deployment
+- [x] Update public usage documentation and examples
+- [x] Add unit coverage for path target resolution and render flags
+- [ ] Save checkpoint and publish the updated deployment

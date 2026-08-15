@@ -10,6 +10,8 @@ import { serveStatic, setupVite } from "./vite";
 import { getApiKeyByKey, incrementRequestCount } from "../apiKeyDb";
 import { logProxyRequest, type FullProxyLogEntry } from "../proxyLogger";
 import { getOrCreateSession, addLogToSession } from "../sessionManager";
+import { renderDynamicContent } from "../dynamicRenderer";
+import { getTargetUrl, isTruthyQueryValue } from "../proxyTarget";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -45,7 +47,7 @@ function buildBaseLogEntry(
     apiKey: keyRecord.key,
     method: req.method,
     targetUrl,
-    rawTargetUrl: (req.query.url as string) || (req.headers["x-target-url"] as string) || null,
+    rawTargetUrl: getTargetUrl(req),
     clientQueryString: req.originalUrl?.includes("?") ? req.originalUrl.split("?").slice(1).join("?") : null,
     clientIp,
     userAgent: (req.headers["user-agent"] as string) || null,
@@ -67,7 +69,7 @@ async function startServer() {
   app.use(express.raw({ limit: "500mb", type: "*/*" }));
 
   // ── CORS Proxy Endpoint ──────────────────────────────────────────────
-  app.all("/api/proxy", async (req, res) => {
+  const proxyHandler = async (req: express.Request, res: express.Response) => {
     // Handle CORS preflight
     if (req.method === "OPTIONS") {
       res.setHeader("Access-Control-Allow-Origin", "*");
@@ -105,7 +107,7 @@ async function startServer() {
       }
 
       // Extract target URL
-      const targetUrl = (req.query.url as string) || (req.headers["x-target-url"] as string);
+      const targetUrl = getTargetUrl(req);
       if (!targetUrl) {
         const base = buildBaseLogEntry(req, startTime, keyRecord, "(missing)");
         logProxyRequest({
@@ -238,7 +240,7 @@ async function startServer() {
 
       if (hasBody && req.body) {
         if (Buffer.isBuffer(req.body)) {
-          fetchOptions.body = req.body;
+          fetchOptions.body = req.body as any;
           requestBodyRaw = req.body;
         } else if (typeof req.body === "string") {
           fetchOptions.body = req.body;
@@ -255,9 +257,55 @@ async function startServer() {
 
       const requestSize = requestBodyStr ? Buffer.byteLength(requestBodyStr) : (requestBodyRaw ? requestBodyRaw.length : null);
 
-      // Make the proxied request
+      const shouldRender =
+        isTruthyQueryValue(req.query.render) ||
+        isTruthyQueryValue(req.query.dynamic) ||
+        String(req.headers["x-render-dynamic"] || "").toLowerCase() === "true";
+
+      if (shouldRender && !["GET", "HEAD"].includes(method)) {
+        res.status(400).json({
+          error: "Dynamic rendering supports GET and HEAD only",
+          message: "Use the normal proxy mode for POST, PUT, PATCH, and DELETE requests.",
+        });
+        return;
+      }
+
+      // Make the proxied request. Dynamic mode executes page JavaScript and returns the final DOM.
       const upstreamRequestedAt = new Date();
-      const response = await fetch(parsedUrl.toString(), fetchOptions);
+      let responseStatus: number;
+      let responseStatusText: string | null = null;
+      let responseHeadersObj: Record<string, string> = {};
+      let bodyBytes: Buffer;
+      let responseContentType: string | null = null;
+      let responseContentEncoding: string | null = null;
+
+      if (shouldRender) {
+        const requestedWaitMs = Number(req.query.waitMs);
+        const waitMs = Number.isFinite(requestedWaitMs)
+          ? Math.min(Math.max(requestedWaitMs, 0), 10000)
+          : 3000;
+        const rendered = await renderDynamicContent(
+          parsedUrl.toString(),
+          waitMs,
+          typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : undefined,
+        );
+        responseStatus = rendered.status;
+        responseStatusText = null;
+        responseHeadersObj = { ...rendered.headers };
+        responseHeadersObj["content-type"] = "text/html; charset=utf-8";
+        bodyBytes = Buffer.from(rendered.html, "utf8");
+        responseContentType = responseHeadersObj["content-type"];
+      } else {
+        const response = await fetch(parsedUrl.toString(), fetchOptions);
+        responseStatus = response.status;
+        responseStatusText = response.statusText || null;
+        response.headers.forEach((value, key) => {
+          responseHeadersObj[key] = value;
+        });
+        bodyBytes = Buffer.from(await response.arrayBuffer());
+        responseContentType = response.headers.get("content-type") || null;
+        responseContentEncoding = response.headers.get("content-encoding") || null;
+      }
       const upstreamRespondedAt = new Date();
 
       // Increment request count (fire and forget)
@@ -266,28 +314,20 @@ async function startServer() {
       // Set CORS headers
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-api-key, x-target-url");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-api-key, x-target-url, x-render-dynamic");
       res.setHeader("Access-Control-Expose-Headers", "*");
 
-      // Forward response status and headers
-      res.status(response.status);
-
+      // Forward response status and headers. Body length/encoding are intentionally omitted because
+      // dynamic rendering can change the payload and Express will calculate the correct length.
+      res.status(responseStatus);
       const skipHeaders = new Set(["content-encoding", "transfer-encoding", "content-length"]);
-      const responseHeadersObj: Record<string, string> = {};
-      response.headers.forEach((value, key) => {
-        responseHeadersObj[key] = value;
+      for (const [key, value] of Object.entries(responseHeadersObj)) {
         if (!skipHeaders.has(key.toLowerCase())) {
           res.setHeader(key, value);
         }
-      });
+      }
 
-      // Read the full response body — no truncation
-      const bodyBuffer = await response.arrayBuffer();
-      const bodyBytes = Buffer.from(bodyBuffer);
       const durationMs = Date.now() - startTime;
-
-      const responseContentType = response.headers.get("content-type") || null;
-      const responseContentEncoding = response.headers.get("content-encoding") || null;
 
       // Build the base log entry with all client metadata
       const base = buildBaseLogEntry(req, startTime, keyRecord, parsedUrl.toString());
@@ -306,8 +346,8 @@ async function startServer() {
         requestBody: requestBodyStr,
         requestBodyRaw,
         requestSize,
-        responseStatus: response.status,
-        responseStatusText: response.statusText || null,
+        responseStatus,
+        responseStatusText,
         responseHeaders: responseHeadersObj,
         responseContentType,
         responseContentEncoding,
@@ -342,7 +382,7 @@ async function startServer() {
       const apiKey =
         (req.headers["x-api-key"] as string) ||
         (req.query.apikey as string);
-      const targetUrl = (req.query.url as string) || (req.headers["x-target-url"] as string);
+      const targetUrl = getTargetUrl(req);
 
       if (apiKey) {
         const keyRecord = await getApiKeyByKey(apiKey).catch(() => null);
@@ -391,7 +431,10 @@ async function startServer() {
         message: error?.message || "An error occurred while proxying the request.",
       });
     }
-  });
+  };
+
+  app.all("/api/proxy", proxyHandler);
+  app.all("/api/proxy/*", proxyHandler);
 
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);
