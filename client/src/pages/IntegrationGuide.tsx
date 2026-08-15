@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Globe,
   ArrowLeft,
@@ -14,12 +15,30 @@ import {
   Code2,
   BookOpen,
   HelpCircle,
-  Database,
+  Play,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
 export default function IntegrationGuide() {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+
+  // Playground state
+  const [testApiKey, setTestApiKey] = useState("");
+  const [testTargetUrl, setTestTargetUrl] = useState("https://httpbin.org/json");
+  const [testExtract, setTestExtract] = useState(false);
+  const [testSelector, setTestSelector] = useState("h1");
+  const [testTtl, setTestTtl] = useState("");
+  const [testLoading, setTestLoading] = useState(false);
+  const [testResult, setTestResult] = useState<{
+    status?: number;
+    statusText?: string;
+    headers?: Record<string, string>;
+    body?: string;
+    error?: string;
+  } | null>(null);
 
   const handleCopy = (text: string, index: number) => {
     navigator.clipboard.writeText(text);
@@ -28,10 +47,79 @@ export default function IntegrationGuide() {
     setTimeout(() => setCopiedIndex(null), 2000);
   };
 
+  const handleRunPlayground = async () => {
+    if (!testTargetUrl) {
+      toast.error("Please enter a valid target URL");
+      return;
+    }
+    setTestLoading(true);
+    setTestResult(null);
+
+    try {
+      let proxyUrl = `/api/proxy/${encodeURIComponent(testTargetUrl)}`;
+      const queryParams = new URLSearchParams();
+      if (testApiKey.trim()) {
+        queryParams.set("apikey", testApiKey.trim());
+      }
+      if (testExtract) {
+        queryParams.set("extract", "1");
+        if (testSelector.trim()) {
+          queryParams.set("selector", testSelector.trim());
+        }
+      }
+      if (testTtl.trim()) {
+        queryParams.set("ttl", testTtl.trim());
+      }
+
+      const qs = queryParams.toString();
+      if (qs) {
+        proxyUrl += `?${qs}`;
+      }
+
+      const headers: Record<string, string> = {};
+      if (testApiKey.trim()) {
+        headers["x-api-key"] = testApiKey.trim();
+      }
+
+      const startTime = performance.now();
+      const res = await fetch(proxyUrl, { headers });
+      const duration = Math.round(performance.now() - startTime);
+
+      const respHeaders: Record<string, string> = {};
+      res.headers.forEach((val, key) => {
+        respHeaders[key] = val;
+      });
+
+      const textBody = await res.text();
+      let formattedBody = textBody;
+      try {
+        const json = JSON.parse(textBody);
+        formattedBody = JSON.stringify(json, null, 2);
+      } catch {
+        // keep as text
+      }
+
+      setTestResult({
+        status: res.status,
+        statusText: `${res.statusText} (${duration}ms)`,
+        headers: respHeaders,
+        body: formattedBody,
+      });
+      toast.success(`Request completed with status ${res.status}`);
+    } catch (err: any) {
+      setTestResult({
+        error: err.message || "Network request failed",
+      });
+      toast.error("Playground request failed");
+    } finally {
+      setTestLoading(false);
+    }
+  };
+
   const codeSnippets = [
     {
       title: "1. Standard REST & API Forwarding (JavaScript fetch)",
-      code: `const response = await fetch("https://your-domain.manus.space/api/proxy/https://api.example.com/v1/data", {
+      code: `const response = await fetch("/api/proxy/https://api.example.com/v1/data", {
   headers: {
     "x-api-key": "cpx_YOUR_API_KEY",
     "Content-Type": "application/json"
@@ -43,7 +131,7 @@ console.log(data);`,
     {
       title: "2. HTML Scraping & Structured Extraction (?extract=1)",
       code: `// Extract headings and paragraphs as structured JSON
-const res = await fetch("https://your-domain.manus.space/api/proxy/https://news.ycombinator.com/?extract=1&selector=tr.athing&maxChars=2000", {
+const res = await fetch("/api/proxy/https://news.ycombinator.com/?extract=1&selector=tr.athing&maxChars=2000", {
   headers: { "x-api-key": "cpx_YOUR_API_KEY" }
 });
 const extracted = await res.json();
@@ -52,7 +140,7 @@ console.log(extracted.items);`,
     {
       title: "3. Format Conversion (CSV or XML to JSON)",
       code: `// Convert upstream CSV or RSS/XML to structured JSON automatically
-const res = await fetch("https://your-domain.manus.space/api/proxy/https://example.com/data.csv?input=csv&output=json", {
+const res = await fetch("/api/proxy/https://example.com/data.csv?input=csv&output=json", {
   headers: { "x-api-key": "cpx_YOUR_API_KEY" }
 });
 const jsonData = await res.json();`,
@@ -60,7 +148,7 @@ const jsonData = await res.json();`,
     {
       title: "4. Request & Response Header Rewriting",
       code: `// Override outgoing User-Agent and strip upstream security headers
-const res = await fetch("https://your-domain.manus.space/api/proxy/https://api.example.com/protected?reqHeaders=User-Agent:CustomBot,Authorization:Bearer+token&resHeaders=X-Frame-Options:", {
+const res = await fetch("/api/proxy/https://api.example.com/protected?reqHeaders=User-Agent:CustomBot,Authorization:Bearer+token&resHeaders=X-Frame-Options:", {
   headers: { "x-api-key": "cpx_YOUR_API_KEY" }
 });`,
     },
@@ -71,7 +159,7 @@ import { BareMuxConnection } from "@mercuryworkshop/bare-mux";
 
 const transport = new BareMuxConnection("/bare/");
 await transport.setTransport("/epoxy/index.mjs", [{
-  wisp: "wss://your-domain.manus.space/wisp/"
+  wisp: "wss://" + window.location.host + "/wisp/"
 }]);`,
     },
   ];
@@ -87,7 +175,7 @@ await transport.setTransport("/epoxy/index.mjs", [{
             </div>
             <span className="text-sm font-semibold tracking-tight">corsproxy</span>
             <span className="text-xs text-muted-foreground ml-2 px-2 py-0.5 rounded border border-border">
-              Integration Guide
+              Integration Guide & Playground
             </span>
           </div>
           <Link href="/">
@@ -105,13 +193,13 @@ await transport.setTransport("/epoxy/index.mjs", [{
         <div className="relative max-w-4xl mx-auto px-4 sm:px-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-card/50 text-xs text-muted-foreground mb-6">
             <BookOpen className="w-3.5 h-3.5 text-primary" />
-            Complete Documentation & Integration Handbook
+            Complete Documentation & Interactive Playground
           </div>
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight mb-4">
             Integrating <span className="text-primary">corsproxy</span>
           </h1>
           <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed">
-            A comprehensive guide to leveraging corsproxy for HTTP CORS bypass, structured content extraction, format conversion, header rewriting, and Wisp WebSocket multiplex tunneling.
+            A comprehensive handbook for HTTP CORS bypass, structured content extraction, format conversion, header rewriting, Wisp WebSocket multiplex tunneling, and live browser testing.
           </p>
         </div>
       </section>
@@ -119,6 +207,144 @@ await transport.setTransport("/epoxy/index.mjs", [{
       {/* Main Content */}
       <main className="py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-16">
+
+          {/* Interactive Live Testing Playground */}
+          <section className="space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Play className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Live Testing Playground</h2>
+                <p className="text-sm text-muted-foreground">Execute live requests through corsproxy right from your browser.</p>
+              </div>
+            </div>
+
+            <div className="bg-card border border-border rounded-xl p-6 space-y-5 red-glow">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                    API Key (<span className="text-primary">Required</span>)
+                  </label>
+                  <Input
+                    placeholder="cpx_..."
+                    value={testApiKey}
+                    onChange={(e) => setTestApiKey(e.target.value)}
+                    className="bg-input border-border h-10 text-sm font-mono placeholder:text-muted-foreground/50"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                    Target URL
+                  </label>
+                  <Input
+                    placeholder="https://api.example.com/data"
+                    value={testTargetUrl}
+                    onChange={(e) => setTestTargetUrl(e.target.value)}
+                    className="bg-input border-border h-10 text-sm font-mono placeholder:text-muted-foreground/50"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                <div className="flex items-center space-x-2 pt-2">
+                  <input
+                    type="checkbox"
+                    id="extract-check"
+                    checked={testExtract}
+                    onChange={(e) => setTestExtract(e.target.checked)}
+                    className="rounded border-border bg-input text-primary focus:ring-primary h-4 w-4"
+                  />
+                  <label htmlFor="extract-check" className="text-xs text-foreground font-medium cursor-pointer">
+                    Enable HTML Extraction (<code className="text-primary">extract=1</code>)
+                  </label>
+                </div>
+                {testExtract && (
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Selector</label>
+                    <Input
+                      placeholder="h1, p, a"
+                      value={testSelector}
+                      onChange={(e) => setTestSelector(e.target.value)}
+                      className="bg-input border-border h-9 text-xs font-mono"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1 block">Cache TTL (secs)</label>
+                  <Input
+                    placeholder="0"
+                    value={testTtl}
+                    onChange={(e) => setTestTtl(e.target.value)}
+                    className="bg-input border-border h-9 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <Button
+                onClick={handleRunPlayground}
+                disabled={testLoading}
+                className="w-full h-11 text-sm font-medium bg-primary hover:bg-primary/90"
+              >
+                {testLoading ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Executing Request Through Proxy...
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <Play className="w-4 h-4 fill-primary-foreground" />
+                    Run Test Request
+                  </span>
+                )}
+              </Button>
+
+              {testResult && (
+                <div className="mt-4 space-y-3 pt-4 border-t border-border">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      {testResult.error ? (
+                        <AlertCircle className="w-4 h-4 text-destructive" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4 text-primary" />
+                      )}
+                      <span className="text-xs font-semibold font-mono">
+                        {testResult.error ? "Request Error" : `Status: ${testResult.statusText}`}
+                      </span>
+                    </div>
+                    {testResult.body && (
+                      <button
+                        onClick={() => handleCopy(testResult.body || "", 999)}
+                        className="text-xs text-primary hover:text-primary/80 flex items-center gap-1 transition-colors"
+                      >
+                        {copiedIndex === 999 ? (
+                          <>
+                            <Check className="w-3 h-3" /> Copied Response
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3" /> Copy Response
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+
+                  {testResult.error ? (
+                    <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3 text-xs text-destructive font-mono">
+                      {testResult.error}
+                    </div>
+                  ) : (
+                    <div className="bg-background border border-border rounded-lg p-3 overflow-x-auto max-h-80">
+                      <pre className="text-xs font-mono text-muted-foreground">
+                        <code>{testResult.body}</code>
+                      </pre>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
 
           {/* Service Selection */}
           <section className="space-y-6">
@@ -205,7 +431,7 @@ await transport.setTransport("/epoxy/index.mjs", [{
               </div>
               <div>
                 <h2 className="text-2xl font-bold tracking-tight">Copy-Ready Code Examples</h2>
-                <p className="text-sm text-muted-foreground">Ready-to-use snippets for common integration scenarios.</p>
+                <p className="text-sm text-muted-foreground">Ready-to-use snippets with one-click copy feedback.</p>
               </div>
             </div>
 
@@ -220,7 +446,7 @@ await transport.setTransport("/epoxy/index.mjs", [{
                     >
                       {copiedIndex === idx ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-primary" /> Copied
+                          <Check className="w-3.5 h-3.5 text-primary" /> Copied to Clipboard
                         </>
                       ) : (
                         <>
