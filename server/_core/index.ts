@@ -14,6 +14,7 @@ import { renderDynamicContent } from "../dynamicRenderer";
 import { getTargetUrl, isTruthyQueryValue } from "../proxyTarget";
 import { applyRequestHeaders, applyResponseHeaders } from "../headerRewrites";
 import { getCachedResponse, setCachedResponse, convertContent, extractContent } from "../proxyFeatures";
+import * as wisp from "wisp-js";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -536,8 +537,21 @@ async function startServer() {
     console.log(`Port ${preferredPort} is busy, using port ${port} instead`);
   }
 
+  // Configure wisp options
+  wisp.options.allow_private_ips = true;
+  wisp.options.allow_loopback_ips = true;
+
+  server.on("upgrade", (req, socket, head) => {
+    const pathname = new URL(req.url || "/", `http://${req.headers.host}`).pathname;
+    if (pathname.startsWith("/wisp/")) {
+      wisp.routeRequest(req, socket, head);
+    } else {
+      socket.destroy();
+    }
+  });
+
   server.listen(port, () => {
-    console.log(`Server running on http://localhost:${port}/`);
+    console.log(`Server running on http://localhost:${port}/ (with Wisp WebSocket service at /wisp/)`);
   });
 }
 

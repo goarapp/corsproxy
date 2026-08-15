@@ -512,6 +512,30 @@ print(data)`;
             </div>
           </motion.div>
 
+          {/* Wisp WebSocket Service */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5 }}
+            className="mb-12"
+          >
+            <h3 className="text-lg font-semibold mb-4">Wisp WebSocket Tunnel Service</h3>
+            <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                In addition to the standard HTTP CORS proxy, <strong className="text-foreground">corsproxy</strong> hosts an independent <strong className="text-foreground">Wisp WebSocket protocol service</strong> (powered by MercuryWorkshop wisp-js) at <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground">/wisp/</code>. This enables raw TCP/WebSocket tunneling for advanced proxy clients (such as Ultraviolet or Bare/Wisp-compatible proxies).
+              </p>
+              <div className="grid grid-cols-[120px_1fr] gap-2 text-sm">
+                <span className="text-muted-foreground text-xs font-medium">Endpoint</span>
+                <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground w-fit">wss://your-domain/wisp/</code>
+              </div>
+              <div className="grid grid-cols-[120px_1fr] gap-2 text-sm">
+                <span className="text-muted-foreground text-xs font-medium">Usage</span>
+                <span className="text-xs text-muted-foreground">Configure your Wisp-compatible client or transport to connect to <code className="font-mono text-foreground">wss://{window.location.host}/wisp/</code>.</span>
+              </div>
+            </div>
+          </motion.div>
+
           {/* Code Examples */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
