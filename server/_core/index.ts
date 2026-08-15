@@ -443,7 +443,12 @@ async function startServer() {
       // Add to session (fire-and-forget) — logProxyRequest returns void, so we just track it
       logPromise.catch(() => {});
       const sessionId = getOrCreateSession(keyRecord.id, keyRecord.key);
-      addLogToSession(sessionId, 0, requestSize || 0, bodyBytes.length);
+      addLogToSession(sessionId, 0, requestSize || 0, bodyBytes.length, {
+        method,
+        targetUrl: parsedUrl.toString(),
+        responseStatus,
+        durationMs,
+      });
 
       res.send(bodyBytes);
     } catch (error: any) {

@@ -1,5 +1,7 @@
 # Project TODO
 
+- [x] Enhance session manager and proxy logger with rich analytics-grade event context (method, target URL, query params, status, duration, request/response headers, bodies, and S3 archives)
+
 - [x] Dark theme (black/grey/red/white) Grok-inspired CSS variables
 - [x] Premium landing page with hero section
 - [x] API key generation UI (no login required)

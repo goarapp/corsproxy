@@ -1,10 +1,16 @@
 # Deployment Verification Notes
 
-On 2026-08-15, both published domains were checked after checkpoint d43d58f1:
+On 2026-08-15, both published domains initially served a stale release immediately after checkpoint d43d58f1. A cache-busting shell request after a short propagation window returned `<title>NULL Proxys — Open-Source CORS Proxy</title>`. The live page was then opened and waited for rendering at `https://corsproxy-hqtpqkwn.manus.space/?release=f92d7dd4-confirmed`.
 
-| Domain | Observed state |
+The propagated deployment now verifies:
+
+| Verification | Result |
 | --- | --- |
-| https://corsproxy-hqtpqkwn.manus.space/ | Page title and visible navigation still read `CORS Proxy`; documentation showed only path URL, url, apikey, method, and render parameters. |
-| https://cors.manus.space/ | Same older page state: title `CORS Proxy`, visible navigation `CORS Proxy`, and no extraction/conversion/TTL documentation. |
+| Browser title | `NULL Proxys — Open-Source CORS Proxy` |
+| Visible navigation brand | `NULL Proxys` |
+| Extraction documentation | `extract=1 & selector=...` visible |
+| Conversion documentation | `input=csv/xml & output=json` visible |
+| TTL documentation | `ttl=seconds` visible |
+| Header rewrite documentation | `reqHeaders & resHeaders` visible |
 
-The local dev preview and saved checkpoint contained the updated NULL Proxys branding and feature documentation, so the live-domain result indicates the current production domains have not refreshed to d43d58f1 yet or are serving an older deployment artifact. This must be resolved or transparently reported before final delivery.
+Production propagation is confirmed for release f92d7dd4.

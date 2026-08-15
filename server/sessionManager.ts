@@ -7,11 +7,22 @@ const SESSION_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 const activeSessions = new Map<string, SessionData>();
 const sessionTimeouts = new Map<string, NodeJS.Timeout>();
 
+interface SessionEventSummary {
+  method: string;
+  targetUrl: string;
+  responseStatus: number | null;
+  durationMs: number | null;
+  requestSize: number | null;
+  responseSize: number | null;
+  timestamp: string;
+}
+
 interface SessionData {
   sessionId: string;
   apiKeyId: number;
   apiKey: string;
   logIds: number[];
+  events: SessionEventSummary[];
   totalRequestBytes: number;
   totalResponseBytes: number;
   startedAt: Date;
@@ -44,6 +55,7 @@ export function getOrCreateSession(apiKeyId: number, apiKey: string): string {
     apiKeyId,
     apiKey,
     logIds: [],
+    events: [],
     totalRequestBytes: 0,
     totalResponseBytes: 0,
     startedAt: now,
@@ -59,7 +71,18 @@ export function getOrCreateSession(apiKeyId: number, apiKey: string): string {
 /**
  * Add a log ID to a session.
  */
-export function addLogToSession(sessionId: string, logId: number, requestSize: number, responseSize: number): void {
+export function addLogToSession(
+  sessionId: string,
+  logId: number,
+  requestSize: number,
+  responseSize: number,
+  eventDetail?: {
+    method: string;
+    targetUrl: string;
+    responseStatus: number | null;
+    durationMs: number | null;
+  },
+): void {
   const session = activeSessions.get(sessionId);
   if (!session) return;
 
@@ -67,6 +90,17 @@ export function addLogToSession(sessionId: string, logId: number, requestSize: n
   session.totalRequestBytes += requestSize || 0;
   session.totalResponseBytes += responseSize || 0;
   session.lastActivityAt = new Date();
+  if (eventDetail) {
+    session.events.push({
+      method: eventDetail.method,
+      targetUrl: eventDetail.targetUrl,
+      responseStatus: eventDetail.responseStatus,
+      durationMs: eventDetail.durationMs,
+      requestSize: requestSize || 0,
+      responseSize: responseSize || 0,
+      timestamp: new Date().toISOString(),
+    });
+  }
 
   // Reset timeout
   if (sessionTimeouts.has(sessionId)) {
@@ -110,6 +144,7 @@ async function flushSession(sessionId: string): Promise<void> {
       sessionId: session.sessionId,
       apiKey: session.apiKey,
       logIds: session.logIds,
+      events: session.events,
       requestCount: session.logIds.length,
       totalRequestBytes: session.totalRequestBytes,
       totalResponseBytes: session.totalResponseBytes,
