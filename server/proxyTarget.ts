@@ -16,7 +16,26 @@ export function getTargetUrl(req: Pick<Request, "params" | "query" | "headers">)
 
   const pathUrl = getPathTargetUrl(req);
   if (pathUrl) {
-    const controlParams = new Set(["apikey", "url", "render", "dynamic", "waitMs", "method"]);
+    const controlParams = new Set([
+      "apikey",
+      "url",
+      "render",
+      "dynamic",
+      "waitMs",
+      "method",
+      "extract",
+      "selector",
+      "titleSelector",
+      "bylineSelector",
+      "strip",
+      "format",
+      "maxChars",
+      "reqHeaders",
+      "resHeaders",
+      "ttl",
+      "input",
+      "output"
+    ]);
     const targetQuery = new URLSearchParams();
     for (const [key, value] of Object.entries(req.query)) {
       if (controlParams.has(key)) continue;
