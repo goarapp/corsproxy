@@ -12,6 +12,8 @@ import { logProxyRequest, type FullProxyLogEntry } from "../proxyLogger";
 import { getOrCreateSession, addLogToSession } from "../sessionManager";
 import { renderDynamicContent } from "../dynamicRenderer";
 import { getTargetUrl, isTruthyQueryValue } from "../proxyTarget";
+import { applyRequestHeaders, applyResponseHeaders } from "../headerRewrites";
+import { getCachedResponse, setCachedResponse, convertContent, extractContent } from "../proxyFeatures";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -217,11 +219,16 @@ async function startServer() {
         "x-target-url",
       ]);
 
-      const proxyHeaders: Record<string, string> = {};
+      let proxyHeaders: Record<string, string> = {};
       for (const [key, value] of Object.entries(req.headers)) {
         if (!hopByHopHeaders.has(key.toLowerCase()) && typeof value === "string") {
           proxyHeaders[key] = value;
         }
+      }
+
+      // Apply corsproxy.io compatible request header rewrites (reqHeaders)
+      if (req.query.reqHeaders) {
+        proxyHeaders = applyRequestHeaders(proxyHeaders, req.query.reqHeaders);
       }
 
       // Determine method and body
@@ -270,41 +277,84 @@ async function startServer() {
         return;
       }
 
-      // Make the proxied request. Dynamic mode executes page JavaScript and returns the final DOM.
-      const upstreamRequestedAt = new Date();
+      // Check TTL cache
+      const ttlParam = Number(req.query.ttl);
+      const ttlSeconds = Number.isFinite(ttlParam) && ttlParam > 0 ? ttlParam : 0;
+      const cacheKey = `${method}:${parsedUrl.toString()}:${req.query.input || ""}:${req.query.output || ""}:${req.query.extract || ""}`;
+
       let responseStatus: number;
       let responseStatusText: string | null = null;
       let responseHeadersObj: Record<string, string> = {};
       let bodyBytes: Buffer;
       let responseContentType: string | null = null;
       let responseContentEncoding: string | null = null;
+      const upstreamRequestedAt = new Date();
 
-      if (shouldRender) {
-        const requestedWaitMs = Number(req.query.waitMs);
-        const waitMs = Number.isFinite(requestedWaitMs)
-          ? Math.min(Math.max(requestedWaitMs, 0), 10000)
-          : 3000;
-        const rendered = await renderDynamicContent(
-          parsedUrl.toString(),
-          waitMs,
-          typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : undefined,
-        );
-        responseStatus = rendered.status;
-        responseStatusText = null;
-        responseHeadersObj = { ...rendered.headers };
-        responseHeadersObj["content-type"] = "text/html; charset=utf-8";
-        bodyBytes = Buffer.from(rendered.html, "utf8");
-        responseContentType = responseHeadersObj["content-type"];
+      const cached = ttlSeconds > 0 ? getCachedResponse(cacheKey) : null;
+      if (cached) {
+        responseStatus = 200;
+        responseStatusText = "OK (Cached)";
+        responseHeadersObj = { ...cached.headers };
+        bodyBytes = cached.bodyBytes;
+        responseContentType = cached.contentType;
       } else {
-        const response = await fetch(parsedUrl.toString(), fetchOptions);
-        responseStatus = response.status;
-        responseStatusText = response.statusText || null;
-        response.headers.forEach((value, key) => {
-          responseHeadersObj[key] = value;
-        });
-        bodyBytes = Buffer.from(await response.arrayBuffer());
-        responseContentType = response.headers.get("content-type") || null;
-        responseContentEncoding = response.headers.get("content-encoding") || null;
+        if (shouldRender) {
+          const requestedWaitMs = Number(req.query.waitMs);
+          const waitMs = Number.isFinite(requestedWaitMs)
+            ? Math.min(Math.max(requestedWaitMs, 0), 10000)
+            : 3000;
+          const rendered = await renderDynamicContent(
+            parsedUrl.toString(),
+            waitMs,
+            typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : undefined,
+          );
+          responseStatus = rendered.status;
+          responseStatusText = null;
+          responseHeadersObj = { ...rendered.headers };
+          responseHeadersObj["content-type"] = "text/html; charset=utf-8";
+          bodyBytes = Buffer.from(rendered.html, "utf8");
+          responseContentType = responseHeadersObj["content-type"];
+        } else {
+          const response = await fetch(parsedUrl.toString(), fetchOptions);
+          responseStatus = response.status;
+          responseStatusText = response.statusText || null;
+          response.headers.forEach((value, key) => {
+            responseHeadersObj[key] = value;
+          });
+          bodyBytes = Buffer.from(await response.arrayBuffer());
+          responseContentType = response.headers.get("content-type") || null;
+          responseContentEncoding = response.headers.get("content-encoding") || null;
+        }
+
+        // Handle format conversion (input -> output)
+        const inputFormat = typeof req.query.input === "string" ? req.query.input : "";
+        const outputFormat = typeof req.query.output === "string" ? req.query.output : "";
+        if (inputFormat && outputFormat) {
+          const converted = await convertContent(bodyBytes, inputFormat, outputFormat);
+          bodyBytes = converted.body;
+          responseContentType = converted.contentType;
+          responseHeadersObj["content-type"] = converted.contentType;
+        }
+
+        // Handle HTML content extraction (extract=1)
+        const extractParam = isTruthyQueryValue(req.query.extract) || req.query.extract === "1";
+        if (extractParam) {
+          const extracted = extractContent(bodyBytes.toString("utf8"), {
+            selector: typeof req.query.selector === "string" ? req.query.selector : undefined,
+            titleSelector: typeof req.query.titleSelector === "string" ? req.query.titleSelector : undefined,
+            bylineSelector: typeof req.query.bylineSelector === "string" ? req.query.bylineSelector : undefined,
+            strip: typeof req.query.strip === "string" ? req.query.strip : undefined,
+            format: typeof req.query.format === "string" ? req.query.format : undefined,
+            maxChars: req.query.maxChars ? Number(req.query.maxChars) : undefined,
+          });
+          bodyBytes = extracted.body;
+          responseContentType = extracted.contentType;
+          responseHeadersObj["content-type"] = extracted.contentType;
+        }
+
+        if (ttlSeconds > 0 && responseStatus >= 200 && responseStatus < 300) {
+          setCachedResponse(cacheKey, ttlSeconds, bodyBytes, responseContentType || "application/octet-stream", responseHeadersObj);
+        }
       }
       const upstreamRespondedAt = new Date();
 
@@ -321,10 +371,31 @@ async function startServer() {
       // dynamic rendering can change the payload and Express will calculate the correct length.
       res.status(responseStatus);
       const skipHeaders = new Set(["content-encoding", "transfer-encoding", "content-length"]);
+
+      // Apply corsproxy.io compatible response header rewrites (resHeaders)
+      let customSetHeaders: Record<string, string> = {};
+      let customRemoveHeaders = new Set<string>();
+      if (req.query.resHeaders) {
+        const rewrites = applyResponseHeaders(req.query.resHeaders, skipHeaders);
+        customSetHeaders = rewrites.setHeaders;
+        customRemoveHeaders = rewrites.removeHeaders;
+      }
+
       for (const [key, value] of Object.entries(responseHeadersObj)) {
-        if (!skipHeaders.has(key.toLowerCase())) {
+        const lowerKey = key.toLowerCase();
+        if (!skipHeaders.has(lowerKey) && !customRemoveHeaders.has(lowerKey)) {
           res.setHeader(key, value);
         }
+      }
+
+      for (const [key, value] of Object.entries(customSetHeaders)) {
+        res.setHeader(key, value);
+        responseHeadersObj[key] = value;
+      }
+
+      for (const key of Array.from(customRemoveHeaders)) {
+        res.removeHeader(key);
+        delete responseHeadersObj[key];
       }
 
       const durationMs = Date.now() - startTime;

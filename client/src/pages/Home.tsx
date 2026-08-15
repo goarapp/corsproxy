@@ -166,7 +166,7 @@ print(data)`;
             <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
               <Globe className="w-4 h-4 text-primary-foreground" />
             </div>
-            <span className="text-sm font-semibold tracking-tight">CORS Proxy</span>
+            <span className="text-sm font-semibold tracking-tight">NULL Proxys</span>
           </div>
           <div className="flex items-center gap-1">
             <button
@@ -451,6 +451,38 @@ print(data)`;
                       </code>
                       <span className="text-xs text-muted-foreground ml-2">
                         Execute JavaScript and return the final HTML DOM for GET/HEAD
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground">
+                        extract=1 & selector=...
+                      </span>
+                      <span className="text-xs text-muted-foreground ml-2">
+                        Extract structured JSON or text from HTML pages using CSS selectors
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground">
+                        input=csv/xml & output=json
+                      </span>
+                      <span className="text-xs text-muted-foreground ml-2">
+                        Convert CSV, XML, or RSS feeds into structured JSON on the fly
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground">
+                        ttl=seconds
+                      </span>
+                      <span className="text-xs text-muted-foreground ml-2">
+                        Cache responses in-memory for the specified TTL duration
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground">
+                        reqHeaders & resHeaders
+                      </span>
+                      <span className="text-xs text-muted-foreground ml-2">
+                        Modify, add, or remove request and response headers on the fly
                       </span>
                     </div>
                   </div>

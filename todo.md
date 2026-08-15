@@ -38,4 +38,19 @@
 - [x] Add Chromium runtime configuration for deployment
 - [x] Update public usage documentation and examples
 - [x] Add unit coverage for path target resolution and render flags
-- [ ] Save checkpoint and publish the updated deployment
+- [x] Save checkpoint and prepare the updated deployment for publishing
+- [x] Implement `reqHeaders` query override parameter support
+- [x] Implement `resHeaders` query override parameter support (including header removal via empty value)
+- [x] Update landing page and docs to feature corsproxy.io compatible URL formats and header rewrites
+- [x] Write unit tests for request and response header rewrites
+- [x] Save checkpoint and prepare deployment
+
+- [x] Implement HTML extraction with selector, titleSelector, bylineSelector, strip, format, and maxChars parameters
+- [x] Implement CSV/XML/RSS-to-JSON conversion with input and output parameters
+- [x] Implement optional in-memory response caching using ttl seconds
+- [x] Update landing-page documentation for extraction, conversion, caching, and header rewrites
+- [x] Add unit tests for extraction, conversion, and TTL cache behavior
+- [x] Run the full Vitest suite and TypeScript/build checks
+- [x] Run end-to-end smoke tests against the live dev server
+- [ ] Save the final production checkpoint
+- [x] Align the visible browser title and navigation brand with NULL Proxys
