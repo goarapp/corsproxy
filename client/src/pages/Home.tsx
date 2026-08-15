@@ -166,7 +166,7 @@ print(data)`;
             <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
               <Globe className="w-4 h-4 text-primary-foreground" />
             </div>
-            <span className="text-sm font-semibold tracking-tight">NULL Proxys</span>
+            <span className="text-sm font-semibold tracking-tight">corsproxy</span>
           </div>
           <div className="flex items-center gap-1">
             <button
@@ -201,7 +201,7 @@ print(data)`;
           >
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-card/50 text-xs text-muted-foreground mb-8">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-              Open Source CORS Proxy
+              Multi-Protocol Development Proxy Stack
             </div>
 
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1] mb-6">
@@ -211,9 +211,7 @@ print(data)`;
             </h1>
 
             <p className="text-base sm:text-lg text-muted-foreground max-w-xl mx-auto mb-10 leading-relaxed">
-              A lightweight, open-source CORS proxy server. Generate an API key,
-              point your requests through the proxy, and forget about cross-origin
-              headaches.
+              A production-grade, open-source proxy stack featuring advanced HTTP CORS forwarding, content extraction, and MercuryWorkshop Wisp WebSocket tunneling.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">

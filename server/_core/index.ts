@@ -14,6 +14,7 @@ import { renderDynamicContent } from "../dynamicRenderer";
 import { getTargetUrl, isTruthyQueryValue } from "../proxyTarget";
 import { applyRequestHeaders, applyResponseHeaders } from "../headerRewrites";
 import { getCachedResponse, setCachedResponse, convertContent, extractContent } from "../proxyFeatures";
+import { wispTelemetry } from "../wispTelemetry";
 import { server as wisp } from "@mercuryworkshop/wisp-js";
 
 function isPortAvailable(port: number): Promise<boolean> {
@@ -544,6 +545,19 @@ async function startServer() {
   server.on("upgrade", (req, socket, head) => {
     const pathname = new URL(req.url || "/", `http://${req.headers.host}`).pathname;
     if (pathname.startsWith("/wisp/")) {
+      const connectionId = `wisp_${Math.random().toString(36).substring(2, 10)}`;
+      const clientIp = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.socket.remoteAddress || null;
+      const userAgent = (req.headers["user-agent"] as string) || null;
+      wispTelemetry.registerConnection(connectionId, clientIp, userAgent);
+
+      socket.on("data", (data) => {
+        wispTelemetry.recordBytes(connectionId, data.length, 0);
+      });
+
+      socket.on("close", () => {
+        wispTelemetry.closeConnection(connectionId);
+      });
+
       wisp.routeRequest(req, socket, head);
     } else {
       socket.destroy();

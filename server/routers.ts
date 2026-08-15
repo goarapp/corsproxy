@@ -4,6 +4,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { generateApiKey, getApiKeyByKey, incrementRequestCount } from "./apiKeyDb";
+import { wispTelemetry } from "./wispTelemetry";
 
 export const appRouter = router({
   system: systemRouter,
@@ -15,6 +16,12 @@ export const appRouter = router({
       return {
         success: true,
       } as const;
+    }),
+  }),
+
+  proxy: router({
+    wispStats: publicProcedure.query(() => {
+      return wispTelemetry.getActiveStats();
     }),
   }),
 
