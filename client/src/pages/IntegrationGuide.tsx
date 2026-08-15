@@ -1,0 +1,299 @@
+import { useState } from "react";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import {
+  Globe,
+  ArrowLeft,
+  Copy,
+  Check,
+  Terminal,
+  Shield,
+  Zap,
+  Layers,
+  Server,
+  Code2,
+  BookOpen,
+  HelpCircle,
+  Database,
+} from "lucide-react";
+import { toast } from "sonner";
+
+export default function IntegrationGuide() {
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+
+  const handleCopy = (text: string, index: number) => {
+    navigator.clipboard.writeText(text);
+    setCopiedIndex(index);
+    toast.success("Snippet copied to clipboard");
+    setTimeout(() => setCopiedIndex(null), 2000);
+  };
+
+  const codeSnippets = [
+    {
+      title: "1. Standard REST & API Forwarding (JavaScript fetch)",
+      code: `const response = await fetch("https://your-domain.manus.space/api/proxy/https://api.example.com/v1/data", {
+  headers: {
+    "x-api-key": "cpx_YOUR_API_KEY",
+    "Content-Type": "application/json"
+  }
+});
+const data = await response.json();
+console.log(data);`,
+    },
+    {
+      title: "2. HTML Scraping & Structured Extraction (?extract=1)",
+      code: `// Extract headings and paragraphs as structured JSON
+const res = await fetch("https://your-domain.manus.space/api/proxy/https://news.ycombinator.com/?extract=1&selector=tr.athing&maxChars=2000", {
+  headers: { "x-api-key": "cpx_YOUR_API_KEY" }
+});
+const extracted = await res.json();
+console.log(extracted.items);`,
+    },
+    {
+      title: "3. Format Conversion (CSV or XML to JSON)",
+      code: `// Convert upstream CSV or RSS/XML to structured JSON automatically
+const res = await fetch("https://your-domain.manus.space/api/proxy/https://example.com/data.csv?input=csv&output=json", {
+  headers: { "x-api-key": "cpx_YOUR_API_KEY" }
+});
+const jsonData = await res.json();`,
+    },
+    {
+      title: "4. Request & Response Header Rewriting",
+      code: `// Override outgoing User-Agent and strip upstream security headers
+const res = await fetch("https://your-domain.manus.space/api/proxy/https://api.example.com/protected?reqHeaders=User-Agent:CustomBot,Authorization:Bearer+token&resHeaders=X-Frame-Options:", {
+  headers: { "x-api-key": "cpx_YOUR_API_KEY" }
+});`,
+    },
+    {
+      title: "5. Wisp WebSocket Tunneling (Bare-Mux / Ultraviolet Client)",
+      code: `// Configure Bare-Mux transport to route through corsproxy's Wisp server
+import { BareMuxConnection } from "@mercuryworkshop/bare-mux";
+
+const transport = new BareMuxConnection("/bare/");
+await transport.setTransport("/epoxy/index.mjs", [{
+  wisp: "wss://your-domain.manus.space/wisp/"
+}]);`,
+    },
+  ];
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      {/* Navigation */}
+      <nav className="fixed top-0 left-0 right-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-xl">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
+              <Globe className="w-4 h-4 text-primary-foreground" />
+            </div>
+            <span className="text-sm font-semibold tracking-tight">corsproxy</span>
+            <span className="text-xs text-muted-foreground ml-2 px-2 py-0.5 rounded border border-border">
+              Integration Guide
+            </span>
+          </div>
+          <Link href="/">
+            <Button variant="ghost" size="sm" className="text-xs gap-1.5 text-muted-foreground hover:text-foreground">
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to Home
+            </Button>
+          </Link>
+        </div>
+      </nav>
+
+      {/* Hero Header */}
+      <section className="pt-32 pb-16 border-b border-border/50 relative overflow-hidden">
+        <div className="absolute inset-0 grid-pattern opacity-20" />
+        <div className="absolute top-10 left-1/2 -translate-x-1/2 w-[500px] h-[300px] bg-primary/5 rounded-full blur-[100px] pointer-events-none" />
+        <div className="relative max-w-4xl mx-auto px-4 sm:px-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-card/50 text-xs text-muted-foreground mb-6">
+            <BookOpen className="w-3.5 h-3.5 text-primary" />
+            Complete Documentation & Integration Handbook
+          </div>
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight mb-4">
+            Integrating <span className="text-primary">corsproxy</span>
+          </h1>
+          <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed">
+            A comprehensive guide to leveraging corsproxy for HTTP CORS bypass, structured content extraction, format conversion, header rewriting, and Wisp WebSocket multiplex tunneling.
+          </p>
+        </div>
+      </section>
+
+      {/* Main Content */}
+      <main className="py-16">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-16">
+
+          {/* Service Selection */}
+          <section className="space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Layers className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Service Architecture & Selection</h2>
+                <p className="text-sm text-muted-foreground">Choose the right protocol layer for your application requirements.</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="bg-card border border-border rounded-xl p-6 space-y-3">
+                <div className="flex items-center gap-2 text-primary font-semibold">
+                  <Server className="w-4 h-4" />
+                  <span>HTTP CORS Proxy Service</span>
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Best for Single Page Applications, mobile apps, and frontend scripts that need to consume external REST APIs without running into browser CORS restrictions.
+                </p>
+                <div className="pt-2 text-xs font-mono text-muted-foreground bg-muted/50 p-2.5 rounded-lg">
+                  Endpoint: <code className="text-foreground">/api/proxy/:targetUrl</code>
+                </div>
+              </div>
+
+              <div className="bg-card border border-border rounded-xl p-6 space-y-3">
+                <div className="flex items-center gap-2 text-primary font-semibold">
+                  <Zap className="w-4 h-4" />
+                  <span>Wisp WebSocket Tunnel Service</span>
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Best for advanced proxy clients (like Bare-Mux, Ultraviolet, and epoxy-tls) requiring full TCP/UDP proxying over multiplexed WebSocket connections.
+                </p>
+                <div className="pt-2 text-xs font-mono text-muted-foreground bg-muted/50 p-2.5 rounded-lg">
+                  Endpoint: <code className="text-foreground">wss://your-domain/wisp/</code>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Ideal Use Cases */}
+          <section className="space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Shield className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Ideal Use Cases</h2>
+                <p className="text-sm text-muted-foreground">Scenarios where corsproxy provides maximum value for developers.</p>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div className="bg-card border border-border rounded-xl p-5 space-y-2">
+                <h3 className="text-base font-semibold text-foreground">1. Frontend Integration with Restricted Third-Party APIs</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  When building dashboards or client-side tools that query external APIs lacking CORS headers, corsproxy instantly forwards requests while appending correct Access-Control-Allow-Origin headers.
+                </p>
+              </div>
+
+              <div className="bg-card border border-border rounded-xl p-5 space-y-2">
+                <h3 className="text-base font-semibold text-foreground">2. Automated Data Scraping & Content Extraction</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Pass <code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">?extract=1&selector=...</code> to automatically parse HTML markup into clean structured JSON payloads without writing custom scraper boilerplate in your frontend.
+                </p>
+              </div>
+
+              <div className="bg-card border border-border rounded-xl p-5 space-y-2">
+                <h3 className="text-base font-semibold text-foreground">3. Automated Data Analytics & Development Auditing</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Every request passing through corsproxy is logged in detail—recording exact target URLs, headers, bodies, response status, timing, and client metadata exclusively to your local database and MEGA S3 storage bucket.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* Copy-Ready Code Examples */}
+          <section className="space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Code2 className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Copy-Ready Code Examples</h2>
+                <p className="text-sm text-muted-foreground">Ready-to-use snippets for common integration scenarios.</p>
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              {codeSnippets.map((snippet, idx) => (
+                <div key={idx} className="bg-card border border-border rounded-xl overflow-hidden">
+                  <div className="bg-muted/40 px-4 py-3 border-b border-border flex items-center justify-between">
+                    <span className="text-xs font-semibold text-foreground font-mono">{snippet.title}</span>
+                    <button
+                      onClick={() => handleCopy(snippet.code, idx)}
+                      className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+                    >
+                      {copiedIndex === idx ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-primary" /> Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" /> Copy Code
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <pre className="p-4 text-xs font-mono text-muted-foreground overflow-x-auto bg-background/50">
+                    <code>{snippet.code}</code>
+                  </pre>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Troubleshooting */}
+          <section className="space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                <HelpCircle className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Troubleshooting & FAQ</h2>
+                <p className="text-sm text-muted-foreground">Common questions and solutions when using corsproxy.</p>
+              </div>
+            </div>
+
+            <div className="space-y-4 text-sm">
+              <div className="bg-card border border-border rounded-xl p-5 space-y-2">
+                <h4 className="font-semibold text-foreground">Q: Do I need an account or login to generate an API key?</h4>
+                <p className="text-muted-foreground leading-relaxed">
+                  No. Key generation is entirely frictionless. You can generate a persistent API key instantly from the homepage without registration.
+                </p>
+              </div>
+
+              <div className="bg-card border border-border rounded-xl p-5 space-y-2">
+                <h4 className="font-semibold text-foreground">Q: Where are my request/response logs stored?</h4>
+                <p className="text-muted-foreground leading-relaxed">
+                  All proxy logs and 5-minute session archives are stored in your project database and uploaded directly to your configured MEGA S3 bucket. No third-party collector receives your data.
+                </p>
+              </div>
+
+              <div className="bg-card border border-border rounded-xl p-5 space-y-2">
+                <h4 className="font-semibold text-foreground">Q: How do I handle dynamic JavaScript-rendered pages?</h4>
+                <p className="text-muted-foreground leading-relaxed">
+                  Pass <code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">?render=true</code> along with an optional <code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">&waitMs=3000</code> parameter to spin up headless Chromium and execute client-side scripts before returning the rendered DOM.
+                </p>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-border/50 py-10">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-6 h-6 rounded-md bg-primary flex items-center justify-center">
+              <Globe className="w-3.5 h-3.5 text-primary-foreground" />
+            </div>
+            <span className="text-xs font-medium text-muted-foreground">
+              corsproxy — Multi-Protocol Proxy Stack
+            </span>
+          </div>
+          <Link href="/">
+            <Button variant="link" size="sm" className="text-xs text-muted-foreground hover:text-foreground">
+              Return to Homepage
+            </Button>
+          </Link>
+        </div>
+      </footer>
+    </div>
+  );
+}

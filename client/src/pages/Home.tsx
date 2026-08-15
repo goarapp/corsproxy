@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
@@ -174,12 +175,12 @@ print(data)`;
             <span className="text-sm font-semibold tracking-tight">corsproxy</span>
           </div>
           <div className="flex items-center gap-1">
-            <button
-              onClick={scrollToDocs}
+            <Link
+              href="/docs"
               className="text-xs text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md transition-colors"
             >
-              Docs
-            </button>
+              Docs Guide
+            </Link>
             <Button
               size="sm"
               onClick={scrollToKeyGen}
