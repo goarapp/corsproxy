@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
@@ -119,7 +119,12 @@ export default function Home() {
     docsRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
+  const [baseUrl, setBaseUrl] = useState("https://corsproxy-hqtpqkwn.manus.space");
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.origin) {
+      setBaseUrl(window.location.origin);
+    }
+  }, []);
 
   const curlExample = `curl "${baseUrl}/api/proxy/https://api.example.com/data?apikey=YOUR_API_KEY"`;
 
