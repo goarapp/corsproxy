@@ -31,7 +31,7 @@
 - [x] Refactor logging to capture exact request/response data (not full HTML)
 - [x] Implement session-based logging with 5-minute idle timeout
 - [x] Auto-flush sessions to database and S3 on inactivity
-- [ ] Deploy to production
+- [x] Deploy to production
 - [x] Add path-based proxy URLs at /api/proxy/:targetUrl
 - [x] Add opt-in JavaScript rendering with render=true for GET/HEAD
 - [x] Keep legacy query/header target URL support
@@ -52,5 +52,5 @@
 - [x] Add unit tests for extraction, conversion, and TTL cache behavior
 - [x] Run the full Vitest suite and TypeScript/build checks
 - [x] Run end-to-end smoke tests against the live dev server
-- [ ] Save the final production checkpoint
+- [x] Save the final production checkpoint
 - [x] Align the visible browser title and navigation brand with NULL Proxys
