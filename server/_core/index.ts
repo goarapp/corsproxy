@@ -14,7 +14,7 @@ import { renderDynamicContent } from "../dynamicRenderer";
 import { getTargetUrl, isTruthyQueryValue } from "../proxyTarget";
 import { applyRequestHeaders, applyResponseHeaders } from "../headerRewrites";
 import { getCachedResponse, setCachedResponse, convertContent, extractContent } from "../proxyFeatures";
-import * as wisp from "wisp-js";
+import { server as wisp } from "@mercuryworkshop/wisp-js";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {

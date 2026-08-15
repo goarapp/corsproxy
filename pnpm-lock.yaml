@@ -26,8 +26,8 @@ importers:
         specifier: ^5.2.2
         version: 5.2.2(react-hook-form@7.64.0(react@19.2.1))
       '@mercuryworkshop/wisp-js':
-        specifier: file:/home/ubuntu/wisp-js-repo
-        version: file:../wisp-js-repo
+        specifier: github:MercuryWorkshop/wisp-js
+        version: https://codeload.github.com/MercuryWorkshop/wisp-js/tar.gz/c8d95ca222e162e6cc01c891ce5a8c9f0955a857
       '@radix-ui/react-accordion':
         specifier: ^1.2.12
         version: 1.2.12(@types/react-dom@19.2.1(@types/react@19.2.1))(@types/react@19.2.1)(react-dom@19.2.1(react@19.2.1))(react@19.2.1)
@@ -1227,8 +1227,9 @@ packages:
   '@medv/finder@4.0.2':
     resolution: {integrity: sha512-RraNY9SCcx4KZV0Dh6BEW6XEW2swkqYca74pkFFRw6hHItSHiy+O/xMnpbofjYbzXj0tSpBGthUF1hHTsr3vIQ==}
 
-  '@mercuryworkshop/wisp-js@file:../wisp-js-repo':
-    resolution: {directory: ../wisp-js-repo, type: directory}
+  '@mercuryworkshop/wisp-js@https://codeload.github.com/MercuryWorkshop/wisp-js/tar.gz/c8d95ca222e162e6cc01c891ce5a8c9f0955a857':
+    resolution: {tarball: https://codeload.github.com/MercuryWorkshop/wisp-js/tar.gz/c8d95ca222e162e6cc01c891ce5a8c9f0955a857}
+    version: 0.4.1
     hasBin: true
 
   '@mermaid-js/parser@0.6.3':
@@ -5694,7 +5695,7 @@ snapshots:
 
   '@medv/finder@4.0.2': {}
 
-  '@mercuryworkshop/wisp-js@file:../wisp-js-repo':
+  '@mercuryworkshop/wisp-js@https://codeload.github.com/MercuryWorkshop/wisp-js/tar.gz/c8d95ca222e162e6cc01c891ce5a8c9f0955a857':
     dependencies:
       bufferutil: 4.1.0
       commander: 15.0.0

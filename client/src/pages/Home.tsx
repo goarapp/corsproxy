@@ -512,7 +512,7 @@ print(data)`;
             </div>
           </motion.div>
 
-          {/* Wisp WebSocket Service */}
+          {/* Multi-Protocol Proxy Stack: Wisp & Bare-Mux */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -520,18 +520,22 @@ print(data)`;
             transition={{ duration: 0.5 }}
             className="mb-12"
           >
-            <h3 className="text-lg font-semibold mb-4">Wisp WebSocket Tunnel Service</h3>
+            <h3 className="text-lg font-semibold mb-4">Multi-Protocol Proxy Stack (Wisp & Bare-Mux)</h3>
             <div className="bg-card border border-border rounded-xl p-5 space-y-4">
               <p className="text-sm text-muted-foreground leading-relaxed">
-                In addition to the standard HTTP CORS proxy, <strong className="text-foreground">corsproxy</strong> hosts an independent <strong className="text-foreground">Wisp WebSocket protocol service</strong> (powered by MercuryWorkshop wisp-js) at <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground">/wisp/</code>. This enables raw TCP/WebSocket tunneling for advanced proxy clients (such as Ultraviolet or Bare/Wisp-compatible proxies).
+                <strong className="text-foreground">corsproxy</strong> is architected as a complete multi-protocol web development proxy stack. Alongside standard HTTP CORS forwarding, it integrates the <strong className="text-foreground">Wisp WebSocket Protocol</strong> (powered by MercuryWorkshop wisp-js) at <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground">/wisp/</code> for Bare-Mux, Epoxy TLS, libcurl.js, and Ultraviolet-compatible tunneling clients.
               </p>
-              <div className="grid grid-cols-[120px_1fr] gap-2 text-sm">
-                <span className="text-muted-foreground text-xs font-medium">Endpoint</span>
-                <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground w-fit">wss://your-domain/wisp/</code>
+              <div className="grid grid-cols-[140px_1fr] gap-2 text-sm">
+                <span className="text-muted-foreground text-xs font-medium">HTTP CORS Proxy</span>
+                <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground w-fit">/api/proxy/:targetUrl</code>
               </div>
-              <div className="grid grid-cols-[120px_1fr] gap-2 text-sm">
-                <span className="text-muted-foreground text-xs font-medium">Usage</span>
-                <span className="text-xs text-muted-foreground">Configure your Wisp-compatible client or transport to connect to <code className="font-mono text-foreground">wss://{window.location.host}/wisp/</code>.</span>
+              <div className="grid grid-cols-[140px_1fr] gap-2 text-sm">
+                <span className="text-muted-foreground text-xs font-medium">Wisp Tunnel Endpoint</span>
+                <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-foreground w-fit">wss://{window.location.host}/wisp/</code>
+              </div>
+              <div className="grid grid-cols-[140px_1fr] gap-2 text-sm">
+                <span className="text-muted-foreground text-xs font-medium">Client Transport</span>
+                <span className="text-xs text-muted-foreground">Compatible with Bare-Mux transport protocols, Epoxy TLS sockets, and libcurl.js executors.</span>
               </div>
             </div>
           </motion.div>

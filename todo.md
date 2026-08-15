@@ -56,3 +56,5 @@
 - [x] Run end-to-end smoke tests against the live dev server
 - [x] Save the final production checkpoint
 - [x] Align the visible browser title and navigation brand with NULL Proxys
+
+- [ ] Replace the local filesystem Wisp dependency with a deployable Git-based dependency and verify the dev server restart

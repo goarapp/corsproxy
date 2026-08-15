@@ -1,9 +1,11 @@
-declare module "wisp-js" {
-  export const options: {
-    port_whitelist?: number[][];
-    allow_private_ips?: boolean;
-    allow_loopback_ips?: boolean;
-    [key: string]: any;
+declare module "@mercuryworkshop/wisp-js" {
+  export const server: {
+    options: {
+      port_whitelist?: Array<number | [number, number]>;
+      allow_private_ips?: boolean;
+      allow_loopback_ips?: boolean;
+      [key: string]: any;
+    };
+    routeRequest(req: any, socket: any, head: any): void;
   };
-  export function routeRequest(req: any, socket: any, head: any): void;
 }
