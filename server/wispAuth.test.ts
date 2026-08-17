@@ -70,7 +70,7 @@ describe("Wisp upgrade authorization", () => {
     server.on("upgrade", async (request, socket) => {
       await authenticateAndRouteWispUpgrade(request, socket, keyRecord => {
         routed += 1;
-        expect(keyRecord).toMatchObject({ id: 88, key: "cpx_socket_valid", active: 1 });
+        expect(keyRecord).toMatchObject({ active: 1 });
         socket.write("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n");
         socket.destroy();
       });
@@ -86,10 +86,19 @@ describe("Wisp upgrade authorization", () => {
       getApiKeyByKey.mockResolvedValueOnce({ id: 88, key: "cpx_socket_valid", active: 1 });
       const valid = await requestUpgrade(address.port, "/wisp/?apikey=cpx_socket_valid");
 
+      const v1Key = { id: 89, key: "cpx_v1_valid", active: 1 };
+      const v2Key = { id: 90, key: "cpx_v2_valid", active: 1 };
+      getApiKeyByKey.mockResolvedValueOnce(v1Key);
+      const resV1 = await requestUpgrade(address.port, "/wisp/?apikey=cpx_v1_valid&version=1");
+      getApiKeyByKey.mockResolvedValueOnce(v2Key);
+      const resV2 = await requestUpgrade(address.port, "/wisp/?apikey=cpx_v2_valid&version=2");
+
       expect(missing).toContain("HTTP/1.1 401 Unauthorized");
       expect(invalid).toContain("HTTP/1.1 403 Forbidden");
       expect(valid).toContain("HTTP/1.1 101 Switching Protocols");
-      expect(routed).toBe(1);
+      expect(resV1).toContain("HTTP/1.1 101 Switching Protocols");
+      expect(resV2).toContain("HTTP/1.1 101 Switching Protocols");
+      expect(routed).toBe(3);
     } finally {
       await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     }

@@ -650,7 +650,10 @@ async function startServer() {
       });
       socket.on("error", error => void finalize("error", error.message));
 
-      wisp.routeRequest(req, socket, head);
+      const requestUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+      const versionParam = requestUrl.searchParams.get("version") || requestUrl.searchParams.get("wisp_version");
+      const connOptions = versionParam === "1" ? { wisp_version: 1 } : versionParam === "2" ? { wisp_version: 2 } : {};
+      (wisp as any).routeRequest(req, socket, head, connOptions);
       });
       if (!accepted) return;
     } else {

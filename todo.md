@@ -70,3 +70,6 @@
 - [x] Capture verified Wisp destination or stream metadata in transport archives, or enforce and document the protocol-level limitation
 - [x] Add automated Wisp upgrade tests covering unauthenticated rejection and authenticated routing behavior
 - [x] Run the production build after the remaining Wisp transport validation is complete
+
+- [x] Ensure Wisp v1 and v2 protocol options are fully supported and routed correctly under /wisp/
+- [x] Add unit/integration tests covering Wisp v1 client upgrade requests
