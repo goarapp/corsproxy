@@ -1,0 +1,23 @@
+CREATE TABLE `transport_connections` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`connectionId` varchar(64) NOT NULL,
+	`transport` enum('tcp','wisp') NOT NULL,
+	`apiKeyId` int NOT NULL,
+	`apiKey` varchar(64) NOT NULL,
+	`clientIp` varchar(45),
+	`userAgent` longtext,
+	`destinationHost` varchar(255),
+	`destinationAddress` varchar(45),
+	`destinationPort` int,
+	`status` enum('connected','closed','error','rejected') NOT NULL DEFAULT 'connected',
+	`bytesClientToTarget` bigint NOT NULL DEFAULT 0,
+	`bytesTargetToClient` bigint NOT NULL DEFAULT 0,
+	`openedAt` timestamp NOT NULL DEFAULT (now()),
+	`closedAt` timestamp,
+	`durationMs` int,
+	`errorMessage` longtext,
+	`metadata` longtext,
+	`s3Url` longtext,
+	CONSTRAINT `transport_connections_id` PRIMARY KEY(`id`),
+	CONSTRAINT `transport_connections_connectionId_unique` UNIQUE(`connectionId`)
+);

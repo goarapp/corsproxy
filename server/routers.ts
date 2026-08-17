@@ -21,6 +21,9 @@ export const appRouter = router({
 
   proxy: router({
     wispStats: publicProcedure.query(() => {
+      return wispTelemetry.getActiveStats("wisp");
+    }),
+    transportStats: publicProcedure.query(() => {
       return wispTelemetry.getActiveStats();
     }),
   }),

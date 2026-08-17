@@ -2,6 +2,10 @@ import "dotenv/config";
 import express from "express";
 import { createServer } from "http";
 import net from "net";
+import { mkdir, rm } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import path from "node:path";
+import { nanoid } from "nanoid";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { appRouter } from "../routers";
@@ -15,7 +19,16 @@ import { getTargetUrl, isTruthyQueryValue } from "../proxyTarget";
 import { applyRequestHeaders, applyResponseHeaders } from "../headerRewrites";
 import { getCachedResponse, setCachedResponse, convertContent, extractContent } from "../proxyFeatures";
 import { wispTelemetry } from "../wispTelemetry";
+import { RawTcpRelay } from "../rawTcpRelay";
+import { archiveTransportConnection } from "../transportLogger";
 import { server as wisp } from "@mercuryworkshop/wisp-js";
+import { authenticateAndRouteWispUpgrade } from "../wispAuth";
+import {
+  clearWispConnectionSocket,
+  getWispStreamDestinations,
+  installWispStreamInstrumentation,
+  registerWispConnectionSocket,
+} from "../wispTransportInstrumentation";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -67,6 +80,7 @@ function buildBaseLogEntry(
 async function startServer() {
   const app = express();
   const server = createServer(app);
+  let rawTcpRelay: RawTcpRelay | null = null;
   // No size limit on body parsing — capture everything
   app.use(express.json({ limit: "500mb" }));
   app.use(express.urlencoded({ limit: "500mb", extended: true }));
@@ -538,27 +552,107 @@ async function startServer() {
     console.log(`Port ${preferredPort} is busy, using port ${port} instead`);
   }
 
-  // Configure wisp options
-  wisp.options.allow_private_ips = true;
-  wisp.options.allow_loopback_ips = true;
+  // Configure Wisp options. Wisp handles TCP streams over secure WebSocket;
+  // direct TCP is enabled separately below only when explicitly configured.
+  wisp.options.allow_private_ips = process.env.WISP_ALLOW_PRIVATE_TARGETS === "true";
+  wisp.options.allow_loopback_ips = process.env.WISP_ALLOW_PRIVATE_TARGETS === "true";
+  installWispStreamInstrumentation();
 
-  server.on("upgrade", (req, socket, head) => {
+  server.on("upgrade", async (req, socket, head) => {
     const pathname = new URL(req.url || "/", `http://${req.headers.host}`).pathname;
     if (pathname.startsWith("/wisp/")) {
-      const connectionId = `wisp_${Math.random().toString(36).substring(2, 10)}`;
+      const accepted = await authenticateAndRouteWispUpgrade(req, socket, async keyRecord => {
+
+      await incrementRequestCount(keyRecord.id);
+      const connectionId = `wisp_${nanoid(18)}`;
       const clientIp = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.socket.remoteAddress || null;
       const userAgent = (req.headers["user-agent"] as string) || null;
-      wispTelemetry.registerConnection(connectionId, clientIp, userAgent);
+      const openedAt = new Date();
+      const captureDirectory = "/tmp/corsproxy-wisp-captures";
+      await mkdir(captureDirectory, { recursive: true });
+      const clientToTargetPath = path.join(captureDirectory, `${connectionId}-client-to-target.bin`);
+      const targetToClientPath = path.join(captureDirectory, `${connectionId}-target-to-client.bin`);
+      const clientToTarget = createWriteStream(clientToTargetPath);
+      const targetToClient = createWriteStream(targetToClientPath);
+      let bytesClientToTarget = 0;
+      let bytesTargetToClient = 0;
+      let finalized = false;
+
+      wispTelemetry.registerConnection(connectionId, clientIp, userAgent, {
+        transport: "wisp",
+        apiKeyId: keyRecord.id,
+      });
+      registerWispConnectionSocket(socket, connectionId);
+
+      const originalWrite = socket.write.bind(socket);
+      socket.write = ((chunk: Buffer | string | Uint8Array, ...args: any[]) => {
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        bytesTargetToClient += bytes.length;
+        wispTelemetry.recordBytes(connectionId, 0, bytes.length);
+        targetToClient.write(bytes);
+        return originalWrite(chunk as any, ...args);
+      }) as typeof socket.write;
+
+      const finalize = async (status: "closed" | "error", errorMessage: string | null = null) => {
+        if (finalized) return;
+        finalized = true;
+        const closedAt = new Date();
+        await Promise.all([
+          new Promise<void>(resolve => clientToTarget.end(resolve)),
+          new Promise<void>(resolve => targetToClient.end(resolve)),
+        ]);
+        wispTelemetry.closeConnection(connectionId, status, errorMessage);
+        try {
+          const wispStreams = getWispStreamDestinations(socket);
+          const primaryDestination = wispStreams[0] ?? null;
+          await archiveTransportConnection({
+            connectionId,
+            transport: "wisp",
+            apiKeyId: keyRecord.id,
+            apiKey: keyRecord.key,
+            clientIp,
+            userAgent,
+            destinationHost: primaryDestination?.host ?? null,
+            destinationAddress: primaryDestination?.address ?? null,
+            destinationPort: primaryDestination?.port ?? null,
+            status,
+            bytesClientToTarget,
+            bytesTargetToClient,
+            openedAt,
+            closedAt,
+            errorMessage,
+            metadata: {
+              path: pathname,
+              protocol: "wisp-websocket",
+              note: "Directional files contain the exact WebSocket wire stream for this connection. Wisp supports multiplexing, so every requested destination is retained in wispStreams while the primary stream is mirrored into the indexed destination fields.",
+              wispStreams,
+            },
+            clientToTargetFile: clientToTargetPath,
+            targetToClientFile: targetToClientPath,
+          });
+        } finally {
+          await Promise.all([
+            rm(clientToTargetPath, { force: true }),
+            rm(targetToClientPath, { force: true }),
+          ]);
+          clearWispConnectionSocket(socket);
+        }
+      };
 
       socket.on("data", (data) => {
+        bytesClientToTarget += data.length;
         wispTelemetry.recordBytes(connectionId, data.length, 0);
+        clientToTarget.write(data);
       });
 
       socket.on("close", () => {
-        wispTelemetry.closeConnection(connectionId);
+        void finalize("closed");
       });
+      socket.on("error", error => void finalize("error", error.message));
 
       wisp.routeRequest(req, socket, head);
+      });
+      if (!accepted) return;
     } else {
       socket.destroy();
     }
@@ -566,6 +660,21 @@ async function startServer() {
 
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/ (with Wisp WebSocket service at /wisp/)`);
+    if (process.env.RAW_TCP_ENABLED === "true") {
+      const tcpPort = Number(process.env.RAW_TCP_PORT || "1080");
+      rawTcpRelay = new RawTcpRelay({
+        port: tcpPort,
+        allowPrivateTargets: process.env.RAW_TCP_ALLOW_PRIVATE_TARGETS === "true",
+      });
+      rawTcpRelay.start()
+        .then(() => console.log(`Authenticated raw TCP relay listening on tcp://0.0.0.0:${tcpPort}`))
+        .catch(error => {
+          rawTcpRelay = null;
+          console.error("[RawTcpRelay] Unable to start direct TCP listener:", error);
+        });
+    } else {
+      console.log("Direct raw TCP relay disabled. Set RAW_TCP_ENABLED=true on TCP-capable hosting to enable it.");
+    }
   });
 }
 

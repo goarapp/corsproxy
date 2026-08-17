@@ -1,5 +1,7 @@
 import { S3Client, PutObjectCommand, HeadBucketCommand } from "@aws-sdk/client-s3";
 
+import { Readable } from "node:stream";
+
 /**
  * MEGA S3 Storage Module
  * Uses the AWS SDK with MEGA's S3-compatible endpoint.
@@ -34,7 +36,7 @@ function getS3Client(): S3Client {
  */
 export async function megaStoragePut(
   key: string,
-  data: Buffer | Uint8Array | string,
+  data: Buffer | Uint8Array | string | Readable,
   contentType = "application/octet-stream"
 ): Promise<{ key: string; url: string } | null> {
   try {

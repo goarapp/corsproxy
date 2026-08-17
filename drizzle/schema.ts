@@ -167,3 +167,33 @@ export const proxySessions = mysqlTable("proxy_sessions", {
 
 export type ProxySession = typeof proxySessions.$inferSelect;
 export type InsertProxySession = typeof proxySessions.$inferInsert;
+
+/**
+ * Transport connections — lifecycle and archive references for direct raw TCP
+ * and TCP-over-Wisp sessions. Raw byte streams are stored only in MEGA S3;
+ * this table keeps searchable metadata and user-owned archive references.
+ */
+export const transportConnections = mysqlTable("transport_connections", {
+  id: int("id").autoincrement().primaryKey(),
+  connectionId: varchar("connectionId", { length: 64 }).notNull().unique(),
+  transport: mysqlEnum("transport", ["tcp", "wisp"]).notNull(),
+  apiKeyId: int("apiKeyId").notNull(),
+  apiKey: varchar("apiKey", { length: 64 }).notNull(),
+  clientIp: varchar("clientIp", { length: 45 }),
+  userAgent: longtext("userAgent"),
+  destinationHost: varchar("destinationHost", { length: 255 }),
+  destinationAddress: varchar("destinationAddress", { length: 45 }),
+  destinationPort: int("destinationPort"),
+  status: mysqlEnum("status", ["connected", "closed", "error", "rejected"]).default("connected").notNull(),
+  bytesClientToTarget: bigint("bytesClientToTarget", { mode: "number" }).default(0).notNull(),
+  bytesTargetToClient: bigint("bytesTargetToClient", { mode: "number" }).default(0).notNull(),
+  openedAt: timestamp("openedAt").defaultNow().notNull(),
+  closedAt: timestamp("closedAt"),
+  durationMs: int("durationMs"),
+  errorMessage: longtext("errorMessage"),
+  metadata: longtext("metadata"),
+  s3Url: longtext("s3Url"),
+});
+
+export type TransportConnection = typeof transportConnections.$inferSelect;
+export type InsertTransportConnection = typeof transportConnections.$inferInsert;

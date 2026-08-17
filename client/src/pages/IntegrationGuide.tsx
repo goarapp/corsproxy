@@ -159,8 +159,27 @@ import { BareMuxConnection } from "@mercuryworkshop/bare-mux";
 
 const transport = new BareMuxConnection("/bare/");
 await transport.setTransport("/epoxy/index.mjs", [{
-  wisp: "wss://" + window.location.host + "/wisp/"
+  // Wisp sessions require the same corsproxy API key.
+  wisp: "wss://" + window.location.host + "/wisp/?apikey=cpx_YOUR_API_KEY"
 }]);`,
+    },
+    {
+      title: "6. Direct Raw TCP Relay (Node.js)",
+      code: `import net from "node:net";
+
+const relay = net.createConnection({ host: "YOUR_TCP_HOST", port: 1080 });
+relay.once("connect", () => {
+  // First line selects the upstream destination and authenticates this tunnel.
+  relay.write(JSON.stringify({
+    version: 1,
+    apiKey: "cpx_YOUR_API_KEY",
+    host: "example.com",
+    port: 443
+  }) + "\\n");
+});
+
+relay.on("data", data => console.log(data.toString("utf8")));
+relay.on("error", console.error);`,
     },
   ];
 
@@ -358,7 +377,7 @@ await transport.setTransport("/epoxy/index.mjs", [{
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="bg-card border border-border rounded-xl p-6 space-y-3">
                 <div className="flex items-center gap-2 text-primary font-semibold">
                   <Server className="w-4 h-4" />
@@ -378,12 +397,33 @@ await transport.setTransport("/epoxy/index.mjs", [{
                   <span>Wisp WebSocket Tunnel Service</span>
                 </div>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Best for advanced proxy clients (like Bare-Mux, Ultraviolet, and epoxy-tls) requiring full TCP/UDP proxying over multiplexed WebSocket connections.
+                  Best for advanced proxy clients (like Bare-Mux, Ultraviolet, and epoxy-tls) requiring full TCP/UDP proxying over multiplexed WebSocket connections. Every requested Wisp stream destination is recorded in the connection archive; the first stream is also indexed in the transport connection record for fast filtering.
                 </p>
                 <div className="pt-2 text-xs font-mono text-muted-foreground bg-muted/50 p-2.5 rounded-lg">
-                  Endpoint: <code className="text-foreground">wss://your-domain/wisp/</code>
+                  Endpoint: <code className="text-foreground">wss://your-domain/wisp/?apikey=cpx_...</code>
                 </div>
               </div>
+
+              <div className="bg-card border border-border rounded-xl p-6 space-y-3">
+                <div className="flex items-center gap-2 text-primary font-semibold">
+                  <Terminal className="w-4 h-4" />
+                  <span>Direct Raw TCP Relay</span>
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Best for native clients that need byte-for-byte TCP relay access. The first JSON line authenticates the API key and selects the destination, after which the connection becomes a raw bidirectional stream.
+                </p>
+                <div className="pt-2 text-xs font-mono text-muted-foreground bg-muted/50 p-2.5 rounded-lg">
+                  Default: <code className="text-foreground">tcp://your-tcp-host:1080</code>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-primary/5 border border-primary/20 rounded-xl p-5 text-sm text-muted-foreground leading-relaxed">
+              <strong className="text-primary">Direct TCP deployment requirement:</strong> the direct relay is disabled until a TCP-capable host exposes its configured listening port. It cannot be reached through the HTTPS-only website URL. Wisp remains available through the HTTPS deployment as TCP-over-WebSocket.
+            </div>
+
+            <div className="bg-muted/40 border border-border rounded-xl p-5 text-sm text-muted-foreground leading-relaxed">
+              <strong className="text-foreground">Transport archive scope:</strong> direct TCP archives contain the post-handshake byte stream in each direction. Wisp archives retain the exact WebSocket wire stream for each connection, together with per-stream protocol, host, port, resolved address when available, timestamps, and errors. This distinction preserves protocol-level evidence without presenting WebSocket framing as raw upstream TCP payload.
             </div>
           </section>
 
@@ -486,7 +526,7 @@ await transport.setTransport("/epoxy/index.mjs", [{
               <div className="bg-card border border-border rounded-xl p-5 space-y-2">
                 <h4 className="font-semibold text-foreground">Q: Where are my request/response logs stored?</h4>
                 <p className="text-muted-foreground leading-relaxed">
-                  All proxy logs and 5-minute session archives are stored in your project database and uploaded directly to your configured MEGA S3 bucket. No third-party collector receives your data.
+                  All HTTP proxy logs, direct TCP archives, Wisp transport archives, and 5-minute HTTP session archives are stored in your project database and uploaded directly to your configured MEGA S3 bucket. No third-party collector receives your data.
                 </p>
               </div>
 

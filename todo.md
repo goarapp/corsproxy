@@ -58,3 +58,15 @@
 - [x] Align the visible browser title and navigation brand with NULL Proxys
 
 - [x] Replace the local filesystem Wisp dependency with a deployable Git-based dependency and verify the dev server restart
+- [x] Define the authenticated raw TCP relay transport contract, fixed port, and safe destination policy
+- [x] Implement raw TCP relay telemetry and archive connection lifecycle data exclusively to the existing database and MEGA S3 path
+- [x] Add raw TCP integration tests and operator-facing connection instructions
+- [ ] Deploy raw TCP only on hosting that supports a dedicated publicly reachable TCP listener
+- [x] Define a versioned API-key handshake for the direct raw TCP relay on configurable port 1080
+- [x] Add shared destination policy controls for direct TCP and TCP-over-Wisp sessions
+- [x] Require and validate API keys on Wisp transport handshakes
+- [x] Capture direct TCP and Wisp connection lifecycle, target metadata, bytes, and errors in the existing database and MEGA S3 archives
+- [x] Add direct TCP and authenticated Wisp integration tests plus client/operator setup documentation
+- [x] Capture verified Wisp destination or stream metadata in transport archives, or enforce and document the protocol-level limitation
+- [x] Add automated Wisp upgrade tests covering unauthenticated rejection and authenticated routing behavior
+- [x] Run the production build after the remaining Wisp transport validation is complete

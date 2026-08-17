@@ -50,6 +50,13 @@
       "when": 1778001424621,
       "tag": "0006_stiff_lady_bullseye",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1786975642556,
+      "tag": "0007_sour_luke_cage",
+      "breakpoints": true
     }
   ]
 }
