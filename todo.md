@@ -77,3 +77,7 @@
 - [x] Fix TCP relay DNS resolution to correctly resolve and connect to public hostnames
 - [x] Add robust integration tests for direct TCP hostname resolution and echoing
 - [x] Verify production build and test suite with the updated TCP relay
+
+- [ ] Build interactive advanced-client setup guide component with client type selector (Wisp v1, Wisp v2, Bare-Mux / Ultraviolet, Direct Raw TCP)
+- [ ] Embed live API-key binding into client setup snippets
+- [ ] Add copy-to-clipboard success feedback and configuration validation checklist

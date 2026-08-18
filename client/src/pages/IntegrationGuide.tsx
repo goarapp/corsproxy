@@ -24,6 +24,8 @@ import { toast } from "sonner";
 
 export default function IntegrationGuide() {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [clientMode, setClientMode] = useState<"wisp2" | "wisp1" | "tcp">("wisp2");
+  const [wizardApiKey, setWizardApiKey] = useState("");
 
   // Playground state
   const [testApiKey, setTestApiKey] = useState("");
@@ -116,6 +118,41 @@ export default function IntegrationGuide() {
     }
   };
 
+  const getWizardSnippet = () => {
+    const key = wizardApiKey.trim() || "cpx_YOUR_API_KEY";
+    if (clientMode === "wisp2") {
+      return `// Wisp v2 WebSocket Tunnel Config (Bare-Mux / Ultraviolet)
+import { BareMuxConnection } from "@mercuryworkshop/bare-mux";
+
+const transport = new BareMuxConnection("/bare/");
+await transport.setTransport("/epoxy/index.mjs", [{
+  wisp: "wss://" + window.location.host + "/wisp/?apikey=${key}&version=2"
+}]);`;
+    }
+    if (clientMode === "wisp1") {
+      return `// Wisp v1 WebSocket Tunnel Config (Legacy Client)
+import { BareMuxConnection } from "@mercuryworkshop/bare-mux";
+
+const transport = new BareMuxConnection("/bare/");
+await transport.setTransport("/epoxy/index.mjs", [{
+  wisp: "wss://" + window.location.host + "/wisp/?apikey=${key}&version=1"
+}]);`;
+    }
+    return `// Direct Raw TCP Relay Handshake (Node.js)
+import net from "node:net";
+
+const relay = net.createConnection({ host: "YOUR_TCP_HOST", port: 1080 });
+relay.once("connect", () => {
+  relay.write(JSON.stringify({
+    version: 1,
+    apiKey: "${key}",
+    host: "example.com",
+    port: 443
+  }) + "\\n");
+});
+relay.on("data", data => console.log(data.toString("utf8")));`;
+  };
+
   const codeSnippets = [
     {
       title: "1. Standard REST & API Forwarding (JavaScript fetch)",
@@ -153,14 +190,14 @@ const res = await fetch("/api/proxy/https://api.example.com/protected?reqHeaders
 });`,
     },
     {
-      title: "5. Wisp WebSocket Tunneling (Bare-Mux / Ultraviolet Client)",
+      title: "5. Wisp v1/v2 WebSocket Tunneling (Bare-Mux / Ultraviolet Client)",
       code: `// Configure Bare-Mux transport to route through corsproxy's Wisp server
 import { BareMuxConnection } from "@mercuryworkshop/bare-mux";
 
 const transport = new BareMuxConnection("/bare/");
 await transport.setTransport("/epoxy/index.mjs", [{
-  // Wisp sessions require the same corsproxy API key.
-  wisp: "wss://" + window.location.host + "/wisp/?apikey=cpx_YOUR_API_KEY"
+  // Wisp sessions require your corsproxy API key and protocol version.
+  wisp: "wss://" + window.location.host + "/wisp/?apikey=cpx_YOUR_API_KEY&version=2"
 }]);`,
     },
     {
@@ -194,7 +231,7 @@ relay.on("error", console.error);`,
             </div>
             <span className="text-sm font-semibold tracking-tight">corsproxy</span>
             <span className="text-xs text-muted-foreground ml-2 px-2 py-0.5 rounded border border-border">
-              Integration Guide & Playground
+              Integration Guide & Client Setup Wizard
             </span>
           </div>
           <Link href="/">
@@ -212,13 +249,13 @@ relay.on("error", console.error);`,
         <div className="relative max-w-4xl mx-auto px-4 sm:px-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-card/50 text-xs text-muted-foreground mb-6">
             <BookOpen className="w-3.5 h-3.5 text-primary" />
-            Complete Documentation & Interactive Playground
+            Complete Documentation & Interactive Client Setup Wizard
           </div>
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight mb-4">
-            Integrating <span className="text-primary">corsproxy</span>
+            Connecting Advanced Clients to <span className="text-primary">corsproxy</span>
           </h1>
           <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed">
-            A comprehensive handbook for HTTP CORS bypass, structured content extraction, format conversion, header rewriting, Wisp WebSocket multiplex tunneling, and live browser testing.
+            Configure Wisp v1/v2 multiplex tunnels, direct raw TCP relays, and HTTP CORS proxy requests with live configuration generation and interactive browser testing.
           </p>
         </div>
       </section>
@@ -226,6 +263,78 @@ relay.on("error", console.error);`,
       {/* Main Content */}
       <main className="py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-16">
+
+          {/* Interactive Advanced Client Setup Wizard */}
+          <section className="space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Terminal className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Interactive Client Setup Wizard</h2>
+                <p className="text-sm text-muted-foreground">Select your protocol mode and enter your API key to generate ready-to-use client configs.</p>
+              </div>
+            </div>
+
+            <div className="bg-card border border-border rounded-xl p-6 space-y-6 red-glow">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                    Your API Key (<span className="text-primary">Required</span>)
+                  </label>
+                  <Input
+                    placeholder="cpx_..."
+                    value={wizardApiKey}
+                    onChange={(e) => setWizardApiKey(e.target.value)}
+                    className="bg-input border-border h-10 text-sm font-mono placeholder:text-muted-foreground/50"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                    Protocol Mode
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(["wisp2", "wisp1", "tcp"] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        onClick={() => setClientMode(mode)}
+                        className={`h-10 rounded-lg text-xs font-mono font-medium border transition-all ${
+                          clientMode === mode
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border bg-background text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {mode === "wisp2" ? "Wisp v2" : mode === "wisp1" ? "Wisp v1" : "Direct TCP"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-background border border-border rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-mono text-muted-foreground">Generated Client Connection Snippet</span>
+                  <button
+                    onClick={() => handleCopy(getWizardSnippet(), 888)}
+                    className="text-xs text-primary hover:text-primary/80 flex items-center gap-1 transition-colors"
+                  >
+                    {copiedIndex === 888 ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" /> Copied Setup Snippet
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" /> Copy Setup Snippet
+                      </>
+                    )}
+                  </button>
+                </div>
+                <pre className="text-xs font-mono text-foreground bg-muted/40 p-4 rounded-lg overflow-x-auto">
+                  <code>{getWizardSnippet()}</code>
+                </pre>
+              </div>
+            </div>
+          </section>
 
           {/* Interactive Live Testing Playground */}
           <section className="space-y-6">
@@ -397,10 +506,10 @@ relay.on("error", console.error);`,
                   <span>Wisp WebSocket Tunnel Service</span>
                 </div>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Best for advanced proxy clients (like Bare-Mux, Ultraviolet, and epoxy-tls) requiring full TCP/UDP proxying over multiplexed WebSocket connections. Every requested Wisp stream destination is recorded in the connection archive; the first stream is also indexed in the transport connection record for fast filtering.
+                  Best for advanced proxy clients (like Bare-Mux, Ultraviolet, and epoxy-tls) requiring full TCP/UDP proxying over multiplexed WebSocket connections. Supports both Wisp v1 and v2.
                 </p>
                 <div className="pt-2 text-xs font-mono text-muted-foreground bg-muted/50 p-2.5 rounded-lg">
-                  Endpoint: <code className="text-foreground">wss://your-domain/wisp/?apikey=cpx_...</code>
+                  Endpoint: <code className="text-foreground">wss://your-domain/wisp/?apikey=cpx_...&version=2</code>
                 </div>
               </div>
 
