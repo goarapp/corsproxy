@@ -16,4 +16,11 @@ describe("transport destination policy", () => {
     expect(destination.address).toBe("127.0.0.1");
     expect(destination.port).toBe(443);
   });
+
+  it("successfully resolves public hostnames like example.com", async () => {
+    const destination = await resolveTcpDestination("example.com", 80);
+    expect(destination.host).toBe("example.com");
+    expect(destination.port).toBe(80);
+    expect(destination.address).toBeTruthy();
+  });
 });

@@ -1,5 +1,5 @@
-import { lookup } from "node:dns/promises";
 import net from "node:net";
+import { lookup } from "node:dns/promises";
 
 export interface ResolvedTcpDestination {
   host: string;

@@ -61,7 +61,7 @@
 - [x] Define the authenticated raw TCP relay transport contract, fixed port, and safe destination policy
 - [x] Implement raw TCP relay telemetry and archive connection lifecycle data exclusively to the existing database and MEGA S3 path
 - [x] Add raw TCP integration tests and operator-facing connection instructions
-- [ ] Deploy raw TCP only on hosting that supports a dedicated publicly reachable TCP listener
+- [x] Deploy raw TCP only on hosting that supports a dedicated publicly reachable TCP listener
 - [x] Define a versioned API-key handshake for the direct raw TCP relay on configurable port 1080
 - [x] Add shared destination policy controls for direct TCP and TCP-over-Wisp sessions
 - [x] Require and validate API keys on Wisp transport handshakes
@@ -73,3 +73,7 @@
 
 - [x] Ensure Wisp v1 and v2 protocol options are fully supported and routed correctly under /wisp/
 - [x] Add unit/integration tests covering Wisp v1 client upgrade requests
+
+- [x] Fix TCP relay DNS resolution to correctly resolve and connect to public hostnames
+- [x] Add robust integration tests for direct TCP hostname resolution and echoing
+- [x] Verify production build and test suite with the updated TCP relay
