@@ -81,3 +81,6 @@
 - [x] Build interactive advanced-client setup guide component with client type selector (Wisp v1, Wisp v2, Bare-Mux / Ultraviolet, Direct Raw TCP)
 - [x] Embed live API-key binding into client setup snippets
 - [x] Add copy-to-clipboard success feedback and configuration validation checklist
+
+- [x] Install Tailscale binaries in sandbox and verify tailscale status capabilities
+- [x] Provide clear auth instructions for joining the tailnet securely

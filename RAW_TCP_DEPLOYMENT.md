@@ -48,3 +48,29 @@ On connection close, corsproxy stores these objects under `transport-logs/YYYY-M
 Wisp connections are multiplexed: one authenticated WebSocket can request multiple TCP or UDP destinations. corsproxy records the complete destination list in the Wisp connection metadata, including stream ID, protocol, host, port, remote address when the upstream socket connects, lifecycle timestamps, and connection errors. The first requested destination is duplicated into the indexed `transport_connections` fields for query efficiency.
 
 Wisp directional `.bin` objects contain the **exact WebSocket wire stream**, including Wisp and WebSocket framing. They are therefore protocol-level records of what crossed the client/server socket. Direct TCP `.bin` objects, by contrast, contain the post-handshake raw application stream. This distinction is intentional and documented so consumers do not misinterpret framed Wisp captures as bare upstream payload.
+
+
+## Tailscale Private Network Integration
+
+To expose corsproxy's direct raw TCP relay securely across private machines without opening public firewall ports, you can host the stack on a node connected to your Tailscale tailnet:
+
+1. **Install Tailscale**:
+   ```bash
+   curl -fsSL https://tailscale.com/install.sh | sh
+   ```
+
+2. **Authenticate the Node**:
+   ```bash
+   sudo tailscale up --authkey=tskey-auth-...
+   ```
+   *(Alternatively, run `sudo tailscale up` and authenticate via the printed login URL).*
+
+3. **Start corsproxy with Direct TCP Enabled**:
+   ```bash
+   export RAW_TCP_ENABLED=true
+   export RAW_TCP_PORT=1080
+   pnpm start
+   ```
+
+4. **Connect from Tailnet Clients**:
+   Clients on your tailnet can now reach the raw TCP relay directly at your Tailscale node IP on port `1080`, bypassing public internet exposure while retaining full API key authentication and MEGA S3 archival.
