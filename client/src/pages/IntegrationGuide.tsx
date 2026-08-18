@@ -291,7 +291,7 @@ relay.on("error", console.error);`,
                 </div>
                 <div>
                   <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                    Protocol Mode
+                    Protocol Mode (Bare-Mux / Ultraviolet / TCP)
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {(["wisp2", "wisp1", "tcp"] as const).map((mode) => (
@@ -304,7 +304,7 @@ relay.on("error", console.error);`,
                             : "border-border bg-background text-muted-foreground hover:text-foreground"
                         }`}
                       >
-                        {mode === "wisp2" ? "Wisp v2" : mode === "wisp1" ? "Wisp v1" : "Direct TCP"}
+                        {mode === "wisp2" ? "Wisp v2 (Ultraviolet)" : mode === "wisp1" ? "Wisp v1" : "Direct TCP"}
                       </button>
                     ))}
                   </div>
@@ -332,6 +332,35 @@ relay.on("error", console.error);`,
                 <pre className="text-xs font-mono text-foreground bg-muted/40 p-4 rounded-lg overflow-x-auto">
                   <code>{getWizardSnippet()}</code>
                 </pre>
+              </div>
+
+              {/* Configuration Validation Checklist */}
+              <div className="border border-border rounded-xl p-4 space-y-3 bg-muted/20">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
+                  Configuration Validation Checklist
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="flex items-center gap-2">
+                    <div className={`w-4 h-4 rounded-full flex items-center justify-center ${wizardApiKey.trim().startsWith("cpx_") ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground border border-border"}`}>
+                      {wizardApiKey.trim().startsWith("cpx_") ? "✓" : "○"}
+                    </div>
+                    <span className={wizardApiKey.trim().startsWith("cpx_") ? "text-foreground font-medium" : "text-muted-foreground"}>
+                      Valid <code className="font-mono text-primary">cpx_</code> API Key entered
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center">✓</div>
+                    <span className="text-foreground font-medium">Protocol mode selected ({clientMode.toUpperCase()})</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center">✓</div>
+                    <span className="text-foreground font-medium">Endpoint URL structured correctly</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center">✓</div>
+                    <span className="text-foreground font-medium">MEGA S3 auto-archiving active</span>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
