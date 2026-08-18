@@ -50,27 +50,26 @@ Wisp connections are multiplexed: one authenticated WebSocket can request multip
 Wisp directional `.bin` objects contain the **exact WebSocket wire stream**, including Wisp and WebSocket framing. They are therefore protocol-level records of what crossed the client/server socket. Direct TCP `.bin` objects, by contrast, contain the post-handshake raw application stream. This distinction is intentional and documented so consumers do not misinterpret framed Wisp captures as bare upstream payload.
 
 
-## Tailscale Private Network Integration
+## Tailscale Private Network Integration (`goar`)
 
-To expose corsproxy's direct raw TCP relay securely across private machines without opening public firewall ports, you can host the stack on a node connected to your Tailscale tailnet:
+To expose corsproxy's direct raw TCP relay securely on your Tailscale node **`goar`** (`goar.tail414ccf.ts.net`, IP `100.77.43.96`), follow these steps on that host:
 
-1. **Install Tailscale**:
+1. **Install & Join Tailscale**:
    ```bash
    curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up
    ```
 
-2. **Authenticate the Node**:
-   ```bash
-   sudo tailscale up --authkey=tskey-auth-...
-   ```
-   *(Alternatively, run `sudo tailscale up` and authenticate via the printed login URL).*
-
-3. **Start corsproxy with Direct TCP Enabled**:
+2. **Configure Environment & Start corsproxy**:
+   Set `RAW_TCP_ENABLED=true` and `RAW_TCP_PORT=1080` on `goar`:
    ```bash
    export RAW_TCP_ENABLED=true
    export RAW_TCP_PORT=1080
+   export RAW_TCP_ALLOW_PRIVATE_TARGETS=false
    pnpm start
    ```
 
-4. **Connect from Tailnet Clients**:
-   Clients on your tailnet can now reach the raw TCP relay directly at your Tailscale node IP on port `1080`, bypassing public internet exposure while retaining full API key authentication and MEGA S3 archival.
+3. **Connect Tailnet Clients to `goar`**:
+   Clients on your tailnet can now connect directly to the raw TCP relay at:
+   `tcp://goar.tail414ccf.ts.net:1080` (or `tcp://100.77.43.96:1080`).
+   The handshake requires your generated `cpx_` API key and streams data securely over your tailnet with automatic MEGA S3 archival.

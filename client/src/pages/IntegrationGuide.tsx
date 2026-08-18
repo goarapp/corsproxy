@@ -138,10 +138,10 @@ await transport.setTransport("/epoxy/index.mjs", [{
   wisp: "wss://" + window.location.host + "/wisp/?apikey=${key}&version=1"
 }]);`;
     }
-    return `// Direct Raw TCP Relay Handshake (Node.js)
+    return `// Direct Raw TCP Relay Handshake (Node.js over Tailscale)
 import net from "node:net";
 
-const relay = net.createConnection({ host: "YOUR_TCP_HOST", port: 1080 });
+const relay = net.createConnection({ host: "goar.tail414ccf.ts.net", port: 1080 });
 relay.once("connect", () => {
   relay.write(JSON.stringify({
     version: 1,
@@ -201,10 +201,10 @@ await transport.setTransport("/epoxy/index.mjs", [{
 }]);`,
     },
     {
-      title: "6. Direct Raw TCP Relay (Node.js)",
+      title: "6. Direct Raw TCP Relay (Node.js over Tailscale)",
       code: `import net from "node:net";
 
-const relay = net.createConnection({ host: "YOUR_TCP_HOST", port: 1080 });
+const relay = net.createConnection({ host: "goar.tail414ccf.ts.net", port: 1080 });
 relay.once("connect", () => {
   // First line selects the upstream destination and authenticates this tunnel.
   relay.write(JSON.stringify({
@@ -551,7 +551,7 @@ relay.on("error", console.error);`,
                   Best for native clients that need byte-for-byte TCP relay access. The first JSON line authenticates the API key and selects the destination, after which the connection becomes a raw bidirectional stream.
                 </p>
                 <div className="pt-2 text-xs font-mono text-muted-foreground bg-muted/50 p-2.5 rounded-lg">
-                  Default: <code className="text-foreground">tcp://your-tcp-host:1080</code>
+                  Tailscale: <code className="text-foreground">tcp://goar.tail414ccf.ts.net:1080</code>
                 </div>
               </div>
             </div>
