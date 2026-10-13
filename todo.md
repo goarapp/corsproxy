@@ -81,9 +81,3 @@
 - [x] Build interactive advanced-client setup guide component with client type selector (Wisp v1, Wisp v2, Bare-Mux / Ultraviolet, Direct Raw TCP)
 - [x] Embed live API-key binding into client setup snippets
 - [x] Add copy-to-clipboard success feedback and configuration validation checklist
-
-- [x] Install Tailscale binaries in sandbox and verify tailscale status capabilities
-- [x] Provide clear auth instructions for joining the tailnet securely
-
-- [x] Update client setup wizard and docs in IntegrationGuide.tsx to feature goar.tail414ccf.ts.net:1080 for Direct TCP relay
-- [x] Add deployment instructions for running corsproxy on the Tailscale goar node
