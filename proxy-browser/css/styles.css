@@ -611,3 +611,10 @@ body.wv-fullscreen #bottombar{display:none !important;}
 
 #brand-pill img,#home-brand-logo{width:24px;height:24px;border-radius:6px;box-shadow:0 0 0 1px rgba(138,180,248,.45)}
 #home-brand-logo{width:64px;height:64px;border-radius:16px}
+
+
+/* Integrated corsproxy status and explicit fullscreen control */
+.proxy-feed-status{padding:8px 14px;font-size:10.5px;line-height:1.35;color:var(--text-2);border-bottom:1px solid var(--border);background:var(--surface-2);}
+#fullscreen-btn.active{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);}
+#fullscreen-btn:disabled{opacity:.35;cursor:not-allowed;}
+@media (max-width:680px){#fullscreen-btn{display:none !important;}}

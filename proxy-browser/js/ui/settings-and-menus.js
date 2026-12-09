@@ -93,6 +93,7 @@ async function handleMenuAction(action){
       store.set('s.adblock',state.settings.adblock);
       if(tab&&tab.url!=='about:blank')tab.navigate(tab.url,'GET',null,false);
       break;
+    case 'openapi': window.open('/openapi.json', '_blank', 'noopener,noreferrer'); break;
     case 'settings':openSettings();break;
     case 'about':
       showError('About Proxy Browser','Proxy Browser — Private web browser PWA with live top-tier proxy routing, encrypted cloud sessions, full HAR capture, media streaming, and offline archiving.');
@@ -168,47 +169,23 @@ if(exportZipBtn) exportZipBtn.onclick = () => PB.AutoArchive.exportAllSessionsZi
   if(!window.PB || !PB.S3Sessions) return;
   const idEl = document.getElementById('s3-session-id');
   const secEl = document.getElementById('s3-session-secret');
-  const epEl = document.getElementById('s3-endpoint-input');
-  const bkEl = document.getElementById('s3-bucket-input');
-  const akEl = document.getElementById('s3-ak-input');
-  const skEl = document.getElementById('s3-sk-input');
   const ident = PB.S3Sessions.getSessionIdentity();
-  const cfg = PB.S3Sessions.getConfig();
   if(idEl) idEl.value = ident.id;
   if(secEl) secEl.value = ident.secret;
-  if(epEl) epEl.value = cfg.endpoint;
-  if(bkEl) bkEl.value = cfg.bucket;
-  if(akEl) akEl.value = cfg.accessKey;
-  if(skEl) skEl.value = cfg.secretKey;
-  const persistCfg = () => {
-    PB.S3Sessions.saveConfig({
-      endpoint: epEl ? epEl.value.trim().replace(/\/+$/, '') : '',
-      bucket: bkEl ? bkEl.value.trim() : '',
-      region: 'auto',
-      prefix: 'sessions',
-      accessKey: akEl ? akEl.value.trim() : '',
-      secretKey: skEl ? skEl.value.trim() : '',
-      presignedBase: '',
-      autoSync: true
-    });
-  };
-  [epEl, bkEl, akEl, skEl].forEach(el => { if(el) el.addEventListener('change', persistCfg); });
   const saveBtn = document.getElementById('s3-save-btn');
   if(saveBtn) saveBtn.onclick = async () => {
-    persistCfg();
     try{ await PB.S3Sessions.saveToS3(); }
-    catch(err){ showError('S3 Save Failed', String(err && err.message || err)); }
+    catch(err){ showError('Session Save Failed', String(err && err.message || err)); }
   };
   const resBtn = document.getElementById('s3-resume-btn');
   if(resBtn) resBtn.onclick = async () => {
-    persistCfg();
     try{ await PB.S3Sessions.resumeFromS3(idEl ? idEl.value : '', secEl ? secEl.value : ''); }
-    catch(err){ showError('S3 Resume Failed', String(err && err.message || err)); }
+    catch(err){ showError('Session Resume Failed', String(err && err.message || err)); }
   };
   const cpBtn = document.getElementById('s3-copy-link-btn');
   if(cpBtn) cpBtn.onclick = () => {
     const cur = PB.S3Sessions.getSessionIdentity();
-    const u = `${location.origin}${location.pathname}?session=${encodeURIComponent(cur.id)}&key=${encodeURIComponent(cur.secret)}`;
+    const u = `${location.origin}${location.pathname}?session=${encodeURIComponent(cur.id)}&key=${encodeURIComponent(cur.secret)}${location.search.includes('apikey=') ? '&apikey=' + encodeURIComponent(new URLSearchParams(location.search).get('apikey')) : ''}`;
     navigator.clipboard && navigator.clipboard.writeText(u);
     showError('Resume Link Copied', 'Keep this link private—anyone with both the ID and Key can decrypt and resume your session.');
   };

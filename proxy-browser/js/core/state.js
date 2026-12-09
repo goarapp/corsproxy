@@ -12,6 +12,7 @@ const state = {
   customProxies:store.get('s.customproxies', []),
   customLocation:store.get('s.customlocation', null),
   proxyTestingId:1,proxyTestingCallbacks:new Map(),
+  proxyFeed:store.get('s.proxyfeed',{lastUpdated:0,source:'',accepted:0,rejected:0,nextRefresh:0}),
   proxyFetchCallbacks:new Map(),
   hlsInstance:null,
   settings:{

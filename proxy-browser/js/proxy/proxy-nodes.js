@@ -1,15 +1,29 @@
 "use strict";
 
 /* ===================== PUBLIC PROXY LIST & COUNTRY GEO-RESOLUTION ===================== */
+function formatFeedTime(ts){
+  if(!ts) return 'Not loaded';
+  try{return new Date(ts).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});}catch(_){return new Date(ts).toLocaleString();}
+}
+function renderProxyFeedStatus(){
+  const m=state.proxyFeed||{};
+  const next=m.nextRefresh ? formatFeedTime(m.nextRefresh) : 'pending';
+  const text=m.lastUpdated ? `${m.source||'Maintained feed'} · ${m.accepted||0} accepted · ${m.rejected||0} filtered · updated ${formatFeedTime(m.lastUpdated)} · next ${next}` : 'Loading maintained proxy feed…';
+  ['proxy-feed-status','settings-proxy-feed-status'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=text;});
+}
 async function loadProxyList(){
   const urls = [];
   const metaMap = new Map();
+  let feedSource = '';
+  let feedTotal = 0;
   try{
     let r = await fetch('https://cdn.jsdelivr.net/gh/goar-xyz/Proxy@main/data/live/live.json', { cache: 'no-store' }).catch(() => null);
     if(!r || !r.ok) r = await fetch(atob('aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL2dvYXIteHl6L1Byb3h5L21haW4vZGF0YS9saXZlL2xpdmUuanNvbg=='), { cache: 'no-store' }).catch(() => null);
     if(r.ok){
       const rows = await r.json();
       if(Array.isArray(rows) && rows.length){
+        feedSource = 'Goar live feed';
+        feedTotal = rows.length;
         const typeScore = { residential: 0, mobile: 1, corporate: 2 };
         const getUri = (x) => {
           if(!x) return '';
@@ -59,6 +73,8 @@ async function loadProxyList(){
       const r = await fetch('https://cdn.jsdelivr.net/gh/proxyscrape/free-proxy-list@main/proxies/all/data.json', { cache: 'no-store' }).catch(() => null);
       const rows = r && r.ok ? await r.json() : [];
       if(Array.isArray(rows)){
+        feedSource = 'ProxyScrape fallback';
+        feedTotal = rows.length;
         rows
           .filter(x => x && /^(socks5|http|https)$/i.test(String(x.protocol || '')) && Number(x.port) > 0 && Number(x.port) <= 65535)
           .filter(x => Number(x.uptime_percent || 0) >= 85 && Number(x.latency_ms || 9999) <= 1500)
@@ -97,6 +113,10 @@ async function loadProxyList(){
   }
 
   if(urls.length){
+    const updatedAt = Date.now();
+    state.proxyFeed = { lastUpdated: updatedAt, source: feedSource || 'Maintained feed', accepted: urls.length, rejected: Math.max(0, feedTotal - urls.length), nextRefresh: updatedAt + 3 * 3600 * 1000 };
+    store.set('s.proxyfeed', state.proxyFeed);
+    renderProxyFeedStatus();
     const existingLoc = (state.proxyList || []).filter(u => String(u).startsWith('loc:'));
     state.proxyList = urls.concat(existingLoc);
     metaMap.forEach((m, u) => {
@@ -113,6 +133,7 @@ async function loadProxyList(){
     }
     updateProxyDropdown();
   }
+  renderProxyFeedStatus();
   if(!window._pbProxyRefreshTimer){
     window._pbProxyRefreshTimer = setInterval(() => { loadProxyList().catch(()=>{}); }, 3 * 3600 * 1000);
   }

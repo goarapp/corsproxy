@@ -48,25 +48,25 @@
 
 :root {
   --radius: 0.625rem;
-  /* Dark by default — Grok-inspired black/grey/red/white */
-  --background: oklch(0.07 0 0);
-  --foreground: oklch(0.95 0 0);
-  --card: oklch(0.12 0 0);
-  --card-foreground: oklch(0.95 0 0);
-  --popover: oklch(0.12 0 0);
-  --popover-foreground: oklch(0.95 0 0);
-  --primary: oklch(0.637 0.237 25.331);
+  /* Balanced charcoal foundation with a restrained red accent. */
+  --background: oklch(0.14 0.008 260);
+  --foreground: oklch(0.96 0.004 260);
+  --card: oklch(0.19 0.009 260);
+  --card-foreground: oklch(0.96 0.004 260);
+  --popover: oklch(0.21 0.009 260);
+  --popover-foreground: oklch(0.96 0.004 260);
+  --primary: oklch(0.63 0.19 25);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.16 0 0);
-  --secondary-foreground: oklch(0.85 0 0);
-  --muted: oklch(0.18 0 0);
-  --muted-foreground: oklch(0.55 0 0);
-  --accent: oklch(0.16 0 0);
-  --accent-foreground: oklch(0.95 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --secondary: oklch(0.23 0.009 260);
+  --secondary-foreground: oklch(0.88 0.004 260);
+  --muted: oklch(0.22 0.009 260);
+  --muted-foreground: oklch(0.68 0.012 260);
+  --accent: oklch(0.24 0.01 260);
+  --accent-foreground: oklch(0.96 0.004 260);
+  --destructive: oklch(0.62 0.18 25);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.22 0 0);
-  --input: oklch(0.18 0 0);
+  --border: oklch(0.31 0.012 260);
+  --input: oklch(0.22 0.009 260);
   --ring: oklch(0.637 0.237 25.331);
   --chart-1: oklch(0.637 0.237 25.331);
   --chart-2: oklch(0.55 0 0);
@@ -84,13 +84,13 @@
 }
 
 .dark {
-  --background: oklch(0.07 0 0);
-  --foreground: oklch(0.95 0 0);
-  --card: oklch(0.12 0 0);
+  --background: oklch(0.14 0.008 260);
+  --foreground: oklch(0.96 0.004 260);
+  --card: oklch(0.19 0.009 260);
   --card-foreground: oklch(0.95 0 0);
-  --popover: oklch(0.12 0 0);
-  --popover-foreground: oklch(0.95 0 0);
-  --primary: oklch(0.637 0.237 25.331);
+  --popover: oklch(0.21 0.009 260);
+  --popover-foreground: oklch(0.96 0.004 260);
+  --primary: oklch(0.63 0.19 25);
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.16 0 0);
   --secondary-foreground: oklch(0.85 0 0);
@@ -202,12 +202,12 @@
 /* Subtle grid pattern */
 .grid-pattern {
   background-image:
-    linear-gradient(oklch(0.15 0 0) 1px, transparent 1px),
-    linear-gradient(90deg, oklch(0.15 0 0) 1px, transparent 1px);
+    linear-gradient(oklch(0.24 0.01 260 / 35%) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(0.24 0.01 260 / 35%) 1px, transparent 1px);
   background-size: 60px 60px;
 }
 
 /* Red glow effect */
 .red-glow {
-  box-shadow: 0 0 40px oklch(0.637 0.237 25.331 / 15%), 0 0 80px oklch(0.637 0.237 25.331 / 5%);
+  box-shadow: 0 8px 28px oklch(0.08 0.01 260 / 22%);
 }

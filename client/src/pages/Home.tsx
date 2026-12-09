@@ -269,6 +269,7 @@ print(data)`;
               className="w-full h-[620px] rounded-lg bg-[#0b0f17]"
               loading="lazy"
               allow="fullscreen; clipboard-read; clipboard-write"
+              allowFullScreen
             />
           </div>
         </div>

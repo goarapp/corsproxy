@@ -1,0 +1,403 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "corsproxy API",
+    "version": "1.0.0",
+    "description": "API-key authenticated multi-protocol development proxy. Destinations must be publicly routable; localhost, private, link-local, metadata, and other unsafe internal targets are blocked. HTTP proxy traffic is privately recorded by the deployment owner."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Current corsproxy deployment"
+    }
+  ],
+  "security": [
+    {
+      "ApiKey": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key",
+        "description": "Generate without login at the corsproxy homepage. ?apikey= is also accepted."
+      }
+    },
+    "schemas": {
+      "RelayRequest": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "method": {
+            "type": "string",
+            "default": "GET"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "body": {}
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "parameters": {
+      "ApiKeyQuery": {
+        "name": "apikey",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Alternative to the x-api-key header."
+      }
+    }
+  },
+  "paths": {
+    "/api/proxy/{targetUrl}": {
+      "parameters": [
+        {
+          "name": "targetUrl",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Percent-encoded public http(s) URL."
+        }
+      ],
+      "get": {
+        "summary": "Proxy an HTTP request",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiKeyQuery"
+          },
+          {
+            "name": "render",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "extract",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "selector",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ttl",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upstream response"
+          },
+          "400": {
+            "description": "Invalid target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing API key"
+          },
+          "403": {
+            "description": "Target or key rejected"
+          },
+          "502": {
+            "description": "Upstream failure"
+          }
+        }
+      },
+      "post": {
+        "summary": "Proxy a request with a body",
+        "responses": {
+          "200": {
+            "description": "Upstream response"
+          },
+          "401": {
+            "description": "Missing API key"
+          },
+          "403": {
+            "description": "Target or key rejected"
+          },
+          "502": {
+            "description": "Upstream failure"
+          }
+        }
+      }
+    },
+    "/api/fetch": {
+      "post": {
+        "summary": "Proxy-Browser-compatible HTTP relay",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelayRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Streamed upstream response"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Missing API key"
+          },
+          "403": {
+            "description": "Target blocked"
+          },
+          "502": {
+            "description": "Relay failure"
+          }
+        }
+      }
+    },
+    "/api/reverse-proxy": {
+      "post": {
+        "summary": "Authenticated reverse-proxy relay",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelayRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Streamed upstream response"
+          },
+          "401": {
+            "description": "Missing API key"
+          },
+          "403": {
+            "description": "Target blocked"
+          },
+          "502": {
+            "description": "Relay failure"
+          }
+        }
+      }
+    },
+    "/api/proxy-check": {
+      "get": {
+        "summary": "Probe a public destination",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiKeyQuery"
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Probe result"
+          },
+          "400": {
+            "description": "Invalid URL"
+          },
+          "401": {
+            "description": "Missing API key"
+          },
+          "403": {
+            "description": "Target blocked"
+          }
+        }
+      }
+    },
+    "/api/doh": {
+      "get": {
+        "summary": "Resolve a DNS record through DoH",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiKeyQuery"
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "A",
+                "AAAA",
+                "TXT",
+                "CNAME",
+                "MX",
+                "NS",
+                "HTTPS"
+              ],
+              "default": "A"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "DNS JSON response"
+          },
+          "400": {
+            "description": "Invalid query"
+          },
+          "401": {
+            "description": "Missing API key"
+          },
+          "502": {
+            "description": "DoH upstream failure"
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "get": {
+        "summary": "Read an encrypted browser session from the corsproxy MEGA vault",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiKeyQuery"
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Encrypted session wrapper"
+          },
+          "401": {
+            "description": "Missing API key"
+          },
+          "404": {
+            "description": "Session not found"
+          },
+          "503": {
+            "description": "Vault unavailable"
+          }
+        }
+      },
+      "put": {
+        "summary": "Store an encrypted browser session in the corsproxy MEGA vault",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiKeyQuery"
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored"
+          },
+          "401": {
+            "description": "Missing API key"
+          },
+          "413": {
+            "description": "Session too large"
+          },
+          "503": {
+            "description": "Vault unavailable"
+          }
+        }
+      }
+    },
+    "/wisp/": {
+      "get": {
+        "summary": "Wisp v1/v2 WebSocket tunnel",
+        "description": "Upgrade this endpoint to WebSocket and include ?apikey=...&version=1 or version=2. OpenAPI describes the HTTP upgrade surface; Wisp frames are a WebSocket wire protocol. Public destination policy and private-target blocking remain active.",
+        "responses": {
+          "101": {
+            "description": "Switching Protocols"
+          },
+          "401": {
+            "description": "Missing API key"
+          },
+          "403": {
+            "description": "Key rejected"
+          }
+        }
+      }
+    }
+  },
+  "x-raw-tcp": {
+    "description": "Direct raw TCP is not an HTTP/OpenAPI operation. On TCP-capable hosting, connect to RAW_TCP_PORT (default 1080), send one JSON line {version:1,apiKey,host,port}, read the JSON acknowledgement, then exchange bidirectional bytes. Private and reserved targets remain blocked."
+  }
+}

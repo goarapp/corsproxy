@@ -4,29 +4,34 @@ async function init(){
   try{ if(navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(()=>{}); }catch(_){}
 
 
-  (function autoFullscreen(){
-    try{
-      const isStandalone = (window.matchMedia && (window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches)) || window.navigator.standalone;
-      if(isStandalone) return;
-      const tryFs = () => {
-        if(document.fullscreenElement) return;
-        const el = document.documentElement;
-        const req = el.requestFullscreen || el.webkitRequestFullscreen;
-        if(typeof req === 'function'){
-          Promise.resolve(req.call(el, { navigationUI: 'hide' })).catch(()=>{});
+  (function setupFullscreenControl(){
+    const btn = document.getElementById('fullscreen-btn');
+    if(!btn) return;
+    const supported = Boolean(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+    if(!supported){ btn.disabled = true; btn.title = 'Fullscreen is not supported by this browser'; return; }
+    const update = () => {
+      const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      btn.title = active ? 'Exit fullscreen' : 'Enter fullscreen';
+      btn.setAttribute('aria-label', btn.title);
+      btn.classList.toggle('active', active);
+    };
+    btn.addEventListener('click', async () => {
+      try {
+        if(document.fullscreenElement || document.webkitFullscreenElement){
+          if(document.exitFullscreen) await document.exitFullscreen();
+          else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } else {
+          const el = document.documentElement;
+          if(el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+          else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen();
         }
-      };
-      tryFs();
-      const onFirstGesture = () => {
-        tryFs();
-        window.removeEventListener('pointerdown', onFirstGesture, true);
-        window.removeEventListener('keydown', onFirstGesture, true);
-      };
-      window.addEventListener('pointerdown', onFirstGesture, true);
-      window.addEventListener('keydown', onFirstGesture, true);
-    }catch(_){}
+      } catch(_) { btn.title = 'Fullscreen was blocked; tap again to retry'; }
+      update();
+    });
+    document.addEventListener('fullscreenchange', update);
+    document.addEventListener('webkitfullscreenchange', update);
+    update();
   })();
-
 
   if(window.visualViewport){
     const syncVv = () => {

@@ -48,6 +48,7 @@
   <symbol id="i-zip" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M11 3v2h2v2h-2v2h2v2h-2v3h2v3h-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
   <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m16 10 6-3v10l-6-3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
   <symbol id="i-reader" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h12M4 18h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-5 4 5 4m8-8 5 4-5 4M14 4l-4 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-bot" viewBox="0 0 24 24"><path d="M21 4 3 11l6.5 2.5L18 7l-6 8.5 6.5 4.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="11" r="2.3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
@@ -92,6 +93,7 @@
           <button id="tp-retest-btn" type="button" style="display:none">Refresh</button>
         </div>
       </div>
+      <div id="proxy-feed-status" class="proxy-feed-status" role="status">Loading maintained proxy feed…</div>
       <div id="toolbar-proxy-list"></div>
     </div>
   </div>
@@ -99,6 +101,7 @@
   <button id="media-btn" class="top-icon-btn" title="Media control" style="display:none"><svg><use href="#i-video"/></svg><span class="mini-badge" id="media-badge" style="display:none">0</span></button>
   <button id="downloads-btn" class="top-icon-btn" title="Downloads"><svg><use href="#i-download"/></svg><span class="mini-badge" id="dl-badge" style="display:none">0</span></button>
   <button id="tab-count-btn" title="Tab Overview">1</button>
+  <button id="fullscreen-btn" class="top-icon-btn" title="Enter fullscreen" aria-label="Enter fullscreen"><svg><use href="#i-fullscreen"/></svg></button>
   <button id="menu-btn" class="top-icon-btn" title="Customize and control Proxy Browser"><svg><use href="#i-menu"/></svg></button>
   <div id="progress"></div>
 </div>
@@ -173,6 +176,7 @@
     <button class="menu-item" data-action="split-view"><span class="icon"><svg><use href="#i-tabs"/></svg></span>Split View (Side-by-Side)<span class="badge-right" id="split-check"></span></button>
     <button class="menu-item" data-action="cmd-palette"><span class="icon"><svg><use href="#i-search"/></svg></span>Command Palette<span class="badge-right">Ctrl+K</span></button>
     <div class="menu-divider"></div>
+    <button class="menu-item" data-action="openapi"><span class="icon"><svg><use href="#i-code"/></svg></span>OpenAPI documentation<span class="badge-right">JSON</span></button>
     <button class="menu-item" data-action="settings"><span class="icon"><svg><use href="#i-settings"/></svg></span>Settings</button>
   </div>
 </div>
@@ -211,6 +215,12 @@
           <div class="label-sub" id="custom-proxy-status">Import custom nodes in any format if needed</div>
         </div>
         <button class="btn btn-sm" id="settings-import-proxies-btn" type="button">+ Import</button>
+      </div>
+      <div class="row">
+        <div class="label">
+          <div class="label-title">Maintained proxy feed</div>
+          <div class="label-sub" id="settings-proxy-feed-status">Loading feed status…</div>
+        </div>
       </div>
     </div>
     <div class="section">
@@ -365,7 +375,7 @@
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
             <div>
               <div style="font-size:12.5px;font-weight:600;color:var(--text)">Encrypted Resumable Cloud Sessions (AES-256-GCM)</div>
-              <div style="font-size:11px;color:var(--text-2)" id="s3-status-sub">Detecting Vercel Encrypted Vault / S3 backend…</div>
+              <div style="font-size:11px;color:var(--text-2)" id="s3-status-sub">Connecting to the corsproxy MEGA session vault…</div>
             </div>
             <button class="btn btn-sm" id="export-all-sessions-zip-btn" type="button">Export All (ZIP)</button>
           </div>
@@ -378,15 +388,7 @@
             <button class="btn btn-sm" id="s3-resume-btn" type="button">Resume Session</button>
             <button class="btn btn-sm" id="s3-copy-link-btn" type="button">Copy Resume Link</button>
           </div>
-          <details id="s3-manual-details" style="font-size:11px;color:var(--text-2)">
-            <summary style="cursor:pointer;user-select:none">Custom S3 / Bucket Override (optional when deployed on Vercel)</summary>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
-              <input type="text" id="s3-endpoint-input" placeholder="S3 Endpoint (e.g. https://cors.s3.g.megas4.com)" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font:11.5px ui-monospace,monospace">
-              <input type="text" id="s3-bucket-input" placeholder="Bucket Name" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font:11.5px ui-monospace,monospace">
-              <input type="text" id="s3-ak-input" placeholder="Access Key ID (local only)" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font:11.5px ui-monospace,monospace">
-              <input type="password" id="s3-sk-input" placeholder="Secret Access Key (local only)" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font:11.5px ui-monospace,monospace">
-            </div>
-          </details>
+          <div style="font-size:11px;color:var(--text-2);line-height:1.45">Sessions are encrypted in the browser and stored through the authenticated corsproxy MEGA adapter. MEGA credentials never reach this page.</div>
         </div>
         <div id="saved-sessions-list" style="display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto;padding-top:4px"></div>
       </div>

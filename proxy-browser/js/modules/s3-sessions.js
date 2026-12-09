@@ -1,6 +1,6 @@
 "use strict";
 
-/* ===================== MODULE: PB.S3Sessions (Rammerhead-Style Encrypted Resumable Sessions via Vercel Vault / S3) ===================== */
+/* ===================== MODULE: PB.S3Sessions (corsproxy MEGA-backed encrypted sessions) ===================== */
 PB.register('S3Sessions', {
   vercelVaultReady: false,
   vercelVaultChecked: false,
@@ -35,42 +35,26 @@ PB.register('S3Sessions', {
   },
 
   getConfig(){
-    const cfg = store.get('pb.s3.cfg', null) || {};
-    return {
-      endpoint: String(cfg.endpoint || '').replace(/\/+$/, ''),
-      bucket: String(cfg.bucket || '').trim(),
-      region: String(cfg.region || 'eu-paris-1').trim() || 'eu-paris-1',
-      prefix: String(cfg.prefix || 'sessions').replace(/^\/+|\/+$/g, ''),
-      accessKey: String(cfg.accessKey || '').trim(),
-      secretKey: String(cfg.secretKey || '').trim(),
-      presignedBase: String(cfg.presignedBase || '').replace(/\/+$/, ''),
-      autoSync: cfg.autoSync !== false
-    };
-  },
-
-  saveConfig(cfg){
-    store.set('pb.s3.cfg', cfg);
-    this.updateStatusUI();
+    return { prefix: 'proxy-browser/sessions', autoSync: true };
   },
 
   async detectVercelVault(){
     if(this.vercelVaultChecked) return this.vercelVaultReady;
     this.vercelVaultChecked = true;
     try{
-      if(location.protocol === 'file:' || /\.github\.io$/i.test(location.hostname)){
-        this.vercelVaultReady = false;
-        return false;
-      }
-      const res = await fetch('/api/session?health=1', { cache: 'no-store', headers: this.getApiHeaders() });
-      if(res.ok){
-        const j = await res.json();
-        this.vercelVaultReady = Boolean(j && j.ok && j.configured);
-        this.updateStatusUI();
-        return this.vercelVaultReady;
-      }
-    }catch(_){}
-    this.vercelVaultReady = false;
-    return false;
+      const res = await fetch('/api/session?health=1', { headers: this.getApiHeaders(), cache: 'no-store' });
+      const body = await res.json().catch(() => ({}));
+      this.vercelVaultReady = Boolean(res.ok && body && body.ok && body.configured);
+    }catch(_){
+      this.vercelVaultReady = false;
+    }
+    this.updateStatusUI();
+    return this.vercelVaultReady;
+  },
+
+  saveConfig(){
+    // Deliberately a no-op: storage credentials belong to the corsproxy server.
+    this.updateStatusUI();
   },
 
   async _hmac(keyBytes, msg){
@@ -85,61 +69,12 @@ PB.register('S3Sessions', {
     return Array.from(buf, b => b.toString(16).padStart(2, '0')).join('');
   },
 
-  async _signedS3Fetch(method, objectKey, bodyStr = '', sessionId = ''){
-    const cfg = this.getConfig();
-    const hasManualKeys = Boolean(cfg.endpoint && cfg.bucket && cfg.accessKey && cfg.secretKey);
-
-    if(!hasManualKeys && !cfg.presignedBase){
-      const vaultOk = await this.detectVercelVault();
-      if(vaultOk && sessionId){
-        return fetch(`/api/session?id=${encodeURIComponent(sessionId)}`, {
-          method,
-          headers: { ...this.getApiHeaders(), ...(bodyStr ? { 'Content-Type': 'application/json' } : {}) },
-          body: method === 'PUT' ? bodyStr : undefined
-        });
-      }
-    }
-
-    if(cfg.presignedBase){
-      const url = `${cfg.presignedBase}/${objectKey}`;
-      return fetch(url, {
-        method,
-        headers: bodyStr ? { 'Content-Type': 'application/json' } : {},
-        body: method === 'PUT' ? bodyStr : undefined
-      });
-    }
-
-    if(!hasManualKeys){
-      throw new Error('Deploy on Vercel with S3 env vars (see .env.example), or enter S3 Endpoint / Bucket / Keys below.');
-    }
-
-    const now = new Date();
-    const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
-    const dateStamp = amzDate.slice(0, 8);
-    const fullUrl = new URL(`${cfg.endpoint}/${cfg.bucket}/${objectKey}`);
-    const host = fullUrl.host;
-    const payloadHash = await this._sha256Hex(bodyStr || '');
-    const canonicalHeaders = `host:${host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${amzDate}\n`;
-    const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
-    const canonicalReq = `${method}\n${fullUrl.pathname}\n\n${canonicalHeaders}\n${signedHeaders}\n${payloadHash}`;
-    const scope = `${dateStamp}/${cfg.region}/s3/aws4_request`;
-    const stringToSign = `AWS4-HMAC-SHA256\n${amzDate}\n${scope}\n${await this._sha256Hex(canonicalReq)}`;
-    const kDate = await this._hmac('AWS4' + cfg.secretKey, dateStamp);
-    const kRegion = await this._hmac(kDate, cfg.region);
-    const kService = await this._hmac(kRegion, 's3');
-    const kSigning = await this._hmac(kService, 'aws4_request');
-    const sigBytes = await this._hmac(kSigning, stringToSign);
-    const sigHex = Array.from(sigBytes, b => b.toString(16).padStart(2, '0')).join('');
-    const auth = `AWS4-HMAC-SHA256 Credential=${cfg.accessKey}/${scope}, SignedHeaders=${signedHeaders}, Signature=${sigHex}`;
-
-    return fetch(fullUrl.href, {
+  async _signedS3Fetch(method, _objectKey, bodyStr = '', sessionId = ''){
+    await this.detectVercelVault();
+    if(!this.vercelVaultReady) throw new Error('corsproxy MEGA session vault is unavailable. Check the API key and server storage configuration.');
+    return fetch(`/api/session?id=${encodeURIComponent(sessionId)}`, {
       method,
-      headers: {
-        'x-amz-date': amzDate,
-        'x-amz-content-sha256': payloadHash,
-        'Authorization': auth,
-        ...(bodyStr ? { 'Content-Type': 'application/json' } : {})
-      },
+      headers: { ...this.getApiHeaders(), ...(bodyStr ? { 'Content-Type': 'application/json' } : {}) },
       body: method === 'PUT' ? bodyStr : undefined
     });
   },
@@ -161,8 +96,7 @@ PB.register('S3Sessions', {
 
   async saveToS3(){
     const { id, secret } = this.getSessionIdentity();
-    const cfg = this.getConfig();
-    const objectKey = `${cfg.prefix}/${id}.pbenc`;
+    const objectKey = `proxy-browser/sessions/${id}.json`;
     const payload = JSON.stringify(this.buildFullSessionState());
     const encrypted = await PB.Crypto.encryptString(payload, secret);
     const body = JSON.stringify({ id, v: 1, encrypted });
@@ -176,8 +110,7 @@ PB.register('S3Sessions', {
     const id = String(targetId || '').trim();
     const secret = String(targetSecret || '').trim();
     if(!id || !secret) throw new Error('Both Session ID and Session Key are required to resume.');
-    const cfg = this.getConfig();
-    const objectKey = `${cfg.prefix}/${id}.pbenc`;
+    const objectKey = `proxy-browser/sessions/${id}.json`;
     const res = await this._signedS3Fetch('GET', objectKey, '', id);
     if(!res.ok) throw new Error(`S3 GET failed: HTTP ${res.status}`);
     const wrapper = await res.json();
@@ -213,7 +146,7 @@ PB.register('S3Sessions', {
     const el = document.getElementById('s3-status-sub');
     if(!el) return;
     const { id } = this.getSessionIdentity();
-    const modeLabel = this.vercelVaultReady ? 'Vercel Encrypted Vault (Zero-Key)' : 'Client S3 / Pre-signed';
+    const modeLabel = this.vercelVaultReady ? 'corsproxy MEGA session vault' : 'corsproxy MEGA vault unavailable';
     el.textContent = msg || `${modeLabel} • Isolated ID: ${id.slice(0, 12)}… (AES-256-GCM)`;
   },
 
@@ -227,9 +160,7 @@ PB.register('S3Sessions', {
       if(sId && sKey) this.resumeFromS3(sId, sKey).catch(()=>{});
     }catch(_){}
     window.addEventListener('pagehide', () => {
-      const cfg = this.getConfig();
-      const hasBackend = this.vercelVaultReady || cfg.presignedBase || (cfg.endpoint && cfg.bucket && cfg.accessKey && cfg.secretKey);
-      if(cfg.autoSync && hasBackend) this.saveToS3().catch(()=>{});
+      if(this.vercelVaultReady) this.saveToS3().catch(()=>{});
     });
     this.updateStatusUI();
   }

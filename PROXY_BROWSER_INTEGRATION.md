@@ -54,3 +54,14 @@ ProxyScrape documents its public API filters and a maximum list size of 2,000 en
 - Independent open-proxy warning and metadata reference: https://github.com/monosans/proxy-list
 
 Rotation is opt-in. The imported browser now defaults to Wisp or a user-selected proxy, and it clears any previously stored public free-node selection unless `Rotate public free proxies` is enabled in the browser settings. This prevents a feed refresh from silently routing traffic through third-party infrastructure.
+
+
+## Integrated browser polish
+
+The mounted `/proxy-browser/` route is a full-page PWA. The browser exposes an explicit fullscreen control and requests fullscreen only from that user gesture. The homepage iframe grants fullscreen permission with `allowFullScreen`.
+
+The browser no longer accepts endpoint, bucket, access-key, or secret-key overrides. Session snapshots remain AES-256-GCM encrypted in the browser, while `/api/session` uses the authenticated corsproxy MEGA S3 adapter. The API key is propagated from `?apikey=` and MEGA credentials remain server-side.
+
+The maintained Goar feed remains preferred, with ProxyScrape JSON as fallback. The browser stores and displays source, accepted nodes, filtered nodes, last update, and the next three-hour refresh time. Public free-proxy rotation remains opt-in and disabled by default.
+
+The corsproxy contract is published at `/openapi.json` and is linked from the browser side menu. It documents HTTP proxying, reverse proxy compatibility, proxy checks, DoH, encrypted sessions, the Wisp WebSocket upgrade, and the raw TCP handshake note.
