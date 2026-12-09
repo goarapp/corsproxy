@@ -7,9 +7,13 @@ import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
 
 export async function setupVite(app: Express, server: Server) {
+  const isManagedPreview = Boolean(process.env.MANUS_PROJECT_ID || process.env.MANUS_WEBDEV_PROJECT_ID);
   const serverOptions = {
     middlewareMode: true,
-    hmr: { server },
+    // The middleware server is attached to the Express listener on port 3000.
+    // Managed Preview reaches it through HTTPS/443; otherwise Vite advertises
+    // its internal default localhost:5173 endpoint to the browser.
+    hmr: isManagedPreview ? { server, clientPort: 443 } : { server },
     allowedHosts: true as const,
   };
 

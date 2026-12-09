@@ -1,5 +1,6 @@
-import puppeteer, { type Browser } from "puppeteer";
+import puppeteer, { type Browser, type HTTPRequest } from "puppeteer";
 import fs from "node:fs";
+import { resolvePublicHttpDestination } from "./transportPolicy";
 
 let browser: Browser | null = null;
 
@@ -56,6 +57,22 @@ export async function renderDynamicContent(
     if (requestHeaders && Object.keys(requestHeaders).length > 0) {
       await page.setExtraHTTPHeaders(requestHeaders);
     }
+
+    await page.setRequestInterception(true);
+    const allowPublicRequest = async (request: HTTPRequest) => {
+      const requestUrl = request.url();
+      if (!requestUrl.startsWith("http://") && !requestUrl.startsWith("https://")) {
+        await request.continue();
+        return;
+      }
+      try {
+        await resolvePublicHttpDestination(new URL(requestUrl));
+        await request.continue();
+      } catch {
+        await request.abort("blockedbyclient");
+      }
+    };
+    page.on("request", allowPublicRequest);
 
     const upstreamResponse = await page.goto(url, {
       waitUntil: "networkidle2",

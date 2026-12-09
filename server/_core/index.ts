@@ -16,6 +16,7 @@ import { logProxyRequest, type FullProxyLogEntry } from "../proxyLogger";
 import { getOrCreateSession, addLogToSession } from "../sessionManager";
 import { renderDynamicContent } from "../dynamicRenderer";
 import { getTargetUrl, isTruthyQueryValue } from "../proxyTarget";
+import { resolvePublicHttpDestination } from "../transportPolicy";
 import { applyRequestHeaders, applyResponseHeaders } from "../headerRewrites";
 import { getCachedResponse, setCachedResponse, convertContent, extractContent } from "../proxyFeatures";
 import { wispTelemetry } from "../wispTelemetry";
@@ -29,6 +30,7 @@ import {
   installWispStreamInstrumentation,
   registerWispConnectionSocket,
 } from "../wispTransportInstrumentation";
+import { applyWispVersionSelection, normalizeWispRequestPath } from "../wispVersion";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -75,6 +77,52 @@ function buildBaseLogEntry(
     acceptEncoding: (req.headers["accept-encoding"] as string) || null,
     originalClientHeaders: req.headers as Record<string, string | string[] | undefined>,
   };
+}
+
+function logRejectedProxyRequest(
+  req: express.Request,
+  keyRecord: { id: number; key: string },
+  targetUrl: string,
+  status: number,
+  message: string,
+): Promise<void> {
+  const startTime = Date.now();
+  const base = buildBaseLogEntry(req, startTime, keyRecord, targetUrl);
+  return logProxyRequest({
+    ...base,
+    apiKeyId: keyRecord.id,
+    apiKey: keyRecord.key,
+    method: req.method,
+    targetUrl,
+    rawTargetUrl: base.rawTargetUrl ?? null,
+    clientQueryString: base.clientQueryString ?? null,
+    requestHeaders: null,
+    requestContentType: (req.headers["content-type"] as string) || null,
+    requestBody: null,
+    requestBodyRaw: null,
+    requestSize: null,
+    responseStatus: status,
+    responseStatusText: status === 403 ? "Forbidden" : "Bad Gateway",
+    responseHeaders: null,
+    responseContentType: "application/json",
+    responseContentEncoding: null,
+    responseBodyBuffer: Buffer.from(JSON.stringify({ error: "Target blocked", message })),
+    responseSize: Buffer.byteLength(message),
+    durationMs: 0,
+    upstreamRequestedAt: null,
+    upstreamRespondedAt: null,
+    clientIp: base.clientIp ?? null,
+    userAgent: base.userAgent ?? null,
+    origin: base.origin ?? null,
+    referer: base.referer ?? null,
+    acceptHeader: base.acceptHeader ?? null,
+    acceptLanguage: base.acceptLanguage ?? null,
+    acceptEncoding: base.acceptEncoding ?? null,
+    originalClientHeaders: base.originalClientHeaders ?? null,
+    status: "error",
+    errorMessage: message,
+    errorStack: null,
+  });
 }
 
 async function startServer() {
@@ -216,6 +264,18 @@ async function startServer() {
         res.status(400).json({
           error: "Invalid URL",
           message: "The provided target URL is not a valid URL.",
+        });
+        return;
+      }
+
+      try {
+        await resolvePublicHttpDestination(parsedUrl);
+      } catch (policyError: any) {
+        const message = policyError?.message || "The target is not publicly routable.";
+        logRejectedProxyRequest(req, keyRecord, targetUrl, 403, message).catch(() => {});
+        res.status(403).json({
+          error: "Target blocked",
+          message: `${message}. corsproxy accepts public HTTP(S) destinations on ports 1-65535 only.`,
         });
         return;
       }
@@ -552,15 +612,31 @@ async function startServer() {
     console.log(`Port ${preferredPort} is busy, using port ${port} instead`);
   }
 
-  // Configure Wisp options. Wisp handles TCP streams over secure WebSocket;
-  // direct TCP is enabled separately below only when explicitly configured.
-  wisp.options.allow_private_ips = process.env.WISP_ALLOW_PRIVATE_TARGETS === "true";
-  wisp.options.allow_loopback_ips = process.env.WISP_ALLOW_PRIVATE_TARGETS === "true";
+  // Public-unicast destinations on every externally reachable port. These are
+  // deliberately fixed instead of environment-controlled so a deployment
+  // cannot accidentally turn the service into an internal-network tunnel.
+  wisp.options.allow_private_ips = false;
+  wisp.options.allow_loopback_ips = false;
+  wisp.options.allow_direct_ip = true;
+  wisp.options.hostname_blacklist = null;
+  wisp.options.hostname_whitelist = null;
+  wisp.options.port_blacklist = null;
+  wisp.options.port_whitelist = null;
+  wisp.options.allow_tcp_streams = true;
+  wisp.options.allow_udp_streams = true;
+  wisp.options.wisp_version = 2;
   installWispStreamInstrumentation();
 
   server.on("upgrade", async (req, socket, head) => {
-    const pathname = new URL(req.url || "/", `http://${req.headers.host}`).pathname;
-    if (pathname.startsWith("/wisp/")) {
+    const requestUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+    const pathname = requestUrl.pathname;
+    if (pathname === "/wisp" || pathname.startsWith("/wisp/")) {
+      // Wisp clients in the wild use both /wisp and /wisp/. Normalize the
+      // extension-less form so the library recognizes it as a Wisp endpoint.
+      if (pathname === "/wisp") {
+        requestUrl.pathname = "/wisp/";
+        req.url = `${requestUrl.pathname}${requestUrl.search}`;
+      }
       const accepted = await authenticateAndRouteWispUpgrade(req, socket, async keyRecord => {
 
       await incrementRequestCount(keyRecord.id);
@@ -650,14 +726,23 @@ async function startServer() {
       });
       socket.on("error", error => void finalize("error", error.message));
 
-      const requestUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
       const versionParam = requestUrl.searchParams.get("version") || requestUrl.searchParams.get("wisp_version");
-      const connOptions = versionParam === "1" ? { wisp_version: 1 } : versionParam === "2" ? { wisp_version: 2 } : {};
+      const negotiatedVersion = applyWispVersionSelection(req, versionParam);
+      const connOptions = { wisp_version: negotiatedVersion };
+      // wisp-js uses the request URL pathname to distinguish multiplexed Wisp
+      // from legacy wsproxy. Keep auth/version query parameters at the outer
+      // corsproxy boundary and pass only the normalized Wisp pathname through.
+      normalizeWispRequestPath(req, requestUrl.pathname);
       (wisp as any).routeRequest(req, socket, head, connOptions);
       });
       if (!accepted) return;
     } else {
-      socket.destroy();
+      // Vite owns its HMR WebSocket in development. Destroying every
+      // non-Wisp upgrade here causes the browser to fall back to the broken
+      // internal localhost:5173 endpoint. Production has no Vite socket.
+      if (process.env.NODE_ENV !== "development") {
+        socket.destroy();
+      }
     }
   });
 
@@ -667,7 +752,7 @@ async function startServer() {
       const tcpPort = Number(process.env.RAW_TCP_PORT || "1080");
       rawTcpRelay = new RawTcpRelay({
         port: tcpPort,
-        allowPrivateTargets: process.env.RAW_TCP_ALLOW_PRIVATE_TARGETS === "true",
+        allowPrivateTargets: false,
       });
       rawTcpRelay.start()
         .then(() => console.log(`Authenticated raw TCP relay listening on tcp://0.0.0.0:${tcpPort}`))

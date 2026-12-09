@@ -18,7 +18,7 @@ The relay validates the API key and destination before replying with an acknowle
 {"ok":true,"connectionId":"tcp_...","target":"example.com:443"}
 ```
 
-After the acknowledgement, the socket becomes a raw, bidirectional TCP stream. The relay rejects invalid handshakes, inactive keys, invalid ports, and private/reserved destinations unless explicitly enabled for a controlled development environment.
+After the acknowledgement, the socket becomes a raw, bidirectional TCP stream. The relay rejects invalid handshakes, inactive keys, invalid ports, and private/reserved destinations. Every destination port from 1 through 65535 is otherwise eligible when the resolved address is publicly routable.
 
 ## Required Runtime Configuration
 
@@ -26,8 +26,8 @@ After the acknowledgement, the socket becomes a raw, bidirectional TCP stream. T
 |---|---:|---|
 | `RAW_TCP_ENABLED` | `false` | Enables the direct native TCP listener. |
 | `RAW_TCP_PORT` | `1080` | Listening port for the direct TCP relay. |
-| `RAW_TCP_ALLOW_PRIVATE_TARGETS` | `false` | Allows private or loopback targets only for controlled development. |
-| `WISP_ALLOW_PRIVATE_TARGETS` | `false` | Applies the same private-target policy to TCP-over-Wisp. |
+
+Private-target environment toggles are intentionally not supported. Localhost, private, link-local, carrier-grade NAT, metadata, documentation, and other reserved destinations remain blocked by the HTTP/raw-TCP policy; Wisp applies the pinned wisp-js resolver and filter.
 
 ## Hosting Boundary
 

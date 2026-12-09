@@ -121,20 +121,22 @@ export default function IntegrationGuide() {
   const getWizardSnippet = () => {
     const key = wizardApiKey.trim() || "cpx_YOUR_API_KEY";
     if (clientMode === "wisp2") {
-      return `// Wisp v2 WebSocket Tunnel Config (Bare-Mux / Ultraviolet)
+      return `// Wisp v2 through the legacy Bare-Mux API (use proxy-transports for new work)
 import { BareMuxConnection } from "@mercuryworkshop/bare-mux";
 
-const transport = new BareMuxConnection("/bare/");
+const transport = new BareMuxConnection("/bare-mux/worker.js");
 await transport.setTransport("/epoxy/index.mjs", [{
+  // corsproxy translates version=2 into the wisp-js v2 subprotocol signal.
   wisp: "wss://" + window.location.host + "/wisp/?apikey=${key}&version=2"
 }]);`;
     }
     if (clientMode === "wisp1") {
-      return `// Wisp v1 WebSocket Tunnel Config (Legacy Client)
+      return `// Wisp v1 WebSocket Tunnel Config (legacy compatibility)
 import { BareMuxConnection } from "@mercuryworkshop/bare-mux";
 
-const transport = new BareMuxConnection("/bare/");
+const transport = new BareMuxConnection("/bare-mux/worker.js");
 await transport.setTransport("/epoxy/index.mjs", [{
+  // version=1 removes the v2 subprotocol before wisp-js routes the upgrade.
   wisp: "wss://" + window.location.host + "/wisp/?apikey=${key}&version=1"
 }]);`;
     }
@@ -191,17 +193,36 @@ const res = await fetch("/api/proxy/https://api.example.com/protected?reqHeaders
     },
     {
       title: "5. Wisp v1/v2 WebSocket Tunneling (Bare-Mux / Ultraviolet Client)",
-      code: `// Configure Bare-Mux transport to route through corsproxy's Wisp server
+      code: `// Configure EpoxyTransport through Bare-Mux (legacy API; proxy-transports is the successor)
 import { BareMuxConnection } from "@mercuryworkshop/bare-mux";
 
-const transport = new BareMuxConnection("/bare/");
+const transport = new BareMuxConnection("/bare-mux/worker.js");
 await transport.setTransport("/epoxy/index.mjs", [{
-  // Wisp sessions require your corsproxy API key and protocol version.
+  // corsproxy requires the key on the WebSocket URL. version=2 enables Wisp v2.
   wisp: "wss://" + window.location.host + "/wisp/?apikey=cpx_YOUR_API_KEY&version=2"
 }]);`,
     },
     {
-      title: "6. Direct Raw TCP Relay (Node.js)",
+      title: "6. EpoxyTransport Direct Client",
+      code: `// EpoxyTransport uses the wisp option for its Wisp endpoint
+import { EpoxyClient } from "@mercuryworkshop/epoxy-transport";
+
+const client = new EpoxyClient({
+  wisp: "wss://your-domain/wisp/?apikey=cpx_YOUR_API_KEY&version=2"
+});`,
+    },
+    {
+      title: "7. libcurl.js CurlTransport",
+      code: `// CurlTransport uses websocket (not wisp) for the Wisp endpoint
+import { LibcurlClient } from "@mercuryworkshop/libcurl-transport";
+
+const client = new LibcurlClient({
+  websocket: "wss://your-domain/wisp/?apikey=cpx_YOUR_API_KEY&version=2",
+  connections: [30, 20, 1]
+});`,
+    },
+    {
+      title: "8. Direct Raw TCP Relay (Node.js)",
       code: `import net from "node:net";
 
 const relay = net.createConnection({ host: "YOUR_TCP_HOST", port: 1080 });
@@ -538,7 +559,7 @@ relay.on("error", console.error);`,
                   Best for advanced proxy clients (like Bare-Mux, Ultraviolet, and epoxy-tls) requiring full TCP/UDP proxying over multiplexed WebSocket connections. Supports both Wisp v1 and v2.
                 </p>
                 <div className="pt-2 text-xs font-mono text-muted-foreground bg-muted/50 p-2.5 rounded-lg">
-                  Endpoint: <code className="text-foreground">wss://your-domain/wisp/?apikey=cpx_...&version=2</code>
+                  Endpoint: <code className="text-foreground">wss://your-domain/wisp/?apikey=cpx_...&version=2</code> <span className="text-muted-foreground">(the server maps this to wisp-v2)</span>
                 </div>
               </div>
 
@@ -558,6 +579,10 @@ relay.on("error", console.error);`,
 
             <div className="bg-primary/5 border border-primary/20 rounded-xl p-5 text-sm text-muted-foreground leading-relaxed">
               <strong className="text-primary">Direct TCP deployment requirement:</strong> the direct relay is disabled until a TCP-capable host exposes its configured listening port. It cannot be reached through the HTTPS-only website URL. Wisp remains available through the HTTPS deployment as TCP-over-WebSocket.
+            </div>
+
+            <div className="bg-muted/40 border border-border rounded-xl p-5 text-sm text-muted-foreground leading-relaxed">
+              <strong className="text-foreground">Destination policy:</strong> HTTP and direct TCP use corsproxy's public-unicast resolver. Wisp uses the pinned wisp-js resolver and its private/loopback protections. All transports allow destination ports 1–65535, while local and reserved targets remain denied by the applicable policy. corsproxy does not route through a provider-owned SOCKS5 account; advanced clients can bring their own upstream proxy configuration around the Wisp or CORS client.
             </div>
 
             <div className="bg-muted/40 border border-border rounded-xl p-5 text-sm text-muted-foreground leading-relaxed">
