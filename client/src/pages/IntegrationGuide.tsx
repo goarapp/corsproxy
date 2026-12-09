@@ -613,7 +613,7 @@ relay.on("error", console.error);`,
             </div>
 
             <div className="bg-muted/40 border border-border rounded-xl p-5 text-sm text-muted-foreground leading-relaxed">
-              <strong className="text-foreground">Destination policy:</strong> HTTP and direct TCP use corsproxy's public-unicast resolver. Wisp uses the pinned wisp-js resolver and its private/loopback protections. All transports allow destination ports 1–65535, while local and reserved targets remain denied by the applicable policy. corsproxy does not route through a provider-owned SOCKS5 account; advanced clients can bring their own upstream proxy configuration around the Wisp or CORS client.
+              <strong className="text-foreground">Destination policy:</strong> HTTP and direct TCP use corsproxy's public-unicast resolver. Wisp uses the pinned wisp-js resolver and its private/loopback protections. All transports allow destination ports 1–65535, while local and reserved targets remain denied by the applicable policy. The embedded browser can rotate free public nodes only after uptime, latency, anonymity, and liveness checks. Those nodes are untrusted third parties, so do not send secrets through them; use HTTPS and prefer your own Wisp or proxy configuration for sensitive traffic.
             </div>
 
             <div className="bg-muted/40 border border-border rounded-xl p-5 text-sm text-muted-foreground leading-relaxed">
@@ -658,7 +658,7 @@ relay.on("error", console.error);`,
               <div className="bg-card border border-border rounded-xl p-5 space-y-2">
                 <h3 className="text-base font-semibold text-foreground">4. Browser PWA and Reverse-Proxy Fallbacks</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Use <code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">/api/fetch</code> as the authenticated HTTP fallback for a separately deployed <a className="text-primary hover:underline" href="https://github.com/goar-xyz/Proxy-Browser" target="_blank" rel="noreferrer">Proxy-Browser PWA</a>. The upstream project remains MIT-licensed and can continue using its browser-side Wisp and Scramjet client.
+                  Open the full <a className="text-primary hover:underline" href="/proxy-browser/">Proxy-Browser PWA</a> at its mounted route or use the embedded window on the home page. Its browser-side Wisp and Scramjet client can rotate only healthy, quality-filtered free nodes, while <code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">/api/fetch</code> remains the authenticated HTTP fallback.
                 </p>
               </div>
             </div>

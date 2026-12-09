@@ -55,6 +55,27 @@ async function loadProxyList(){
   }catch(_){}
 
   if(!urls.length){
+    try{
+      const r = await fetch('https://cdn.jsdelivr.net/gh/proxyscrape/free-proxy-list@main/proxies/all/data.json', { cache: 'no-store' }).catch(() => null);
+      const rows = r && r.ok ? await r.json() : [];
+      if(Array.isArray(rows)){
+        rows
+          .filter(x => x && /^(socks5|http|https)$/i.test(String(x.protocol || '')) && Number(x.port) > 0 && Number(x.port) <= 65535)
+          .filter(x => Number(x.uptime_percent || 0) >= 85 && Number(x.latency_ms || 9999) <= 1500)
+          .filter(x => !x.anonymity || /^(elite|anonymous)$/i.test(String(x.anonymity)))
+          .sort((a, b) => (Number(b.uptime_percent || 0) - Number(a.uptime_percent || 0)) || (Number(a.latency_ms || 9999) - Number(b.latency_ms || 9999)))
+          .slice(0, 30)
+          .forEach(x => {
+            const protocol = String(x.protocol).toLowerCase() === 'socks5' ? 'socks5h' : 'http';
+            const uri = `${protocol}://${x.ip}:${x.port}`;
+            urls.push(uri);
+            metaMap.set(uri, { cc: String(x.country_code || 'XX').toUpperCase(), country: x.country || x.country_code || 'Unknown', city: x.city || '', ipType: 'free', latencyMs: x.latency_ms || null, score: x.uptime_percent || null, anonymity: x.anonymity || 'anonymous' });
+          });
+      }
+    }catch(_){}
+  }
+
+  if(!urls.length){
     for(const ep of [atob('aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL2dvYXIteHl6L1Byb3h5L21haW4vZGF0YS9saXZlL2Zhc3Rlc3QudHh0'), atob('aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL2dvYXIteHl6L1Byb3h5L21haW4vZGF0YS9saXZlL2VsaXRlLnR4dA==')]){
       try{
         let text = '';
@@ -84,9 +105,11 @@ async function loadProxyList(){
         state.proxyResults.set(u, { ok: true, ping: m.latencyMs || 150 });
       }
     });
-    if(!state.activeProxy || String(state.activeProxy).startsWith('loc:') || !state.proxyList.includes(state.activeProxy)){
+    if(state.settings.autoProxyRotation && (!state.activeProxy || String(state.activeProxy).startsWith('loc:') || !state.proxyList.includes(state.activeProxy))){
       state.activeProxy = urls[0];
       store.set('s.activeproxy', urls[0]);
+    }else if(!state.settings.autoProxyRotation && !state.activeProxy){
+      store.del('s.activeproxy');
     }
     updateProxyDropdown();
   }
@@ -163,6 +186,19 @@ function getEffectiveGeoMeta(){
 async function startProxyTest(){
   await loadProxyList();
   updateProxyDropdown();
+}
+
+function selectNextHealthyProxy(){
+  if(!state.settings.autoProxyRotation) return state.activeProxy || '';
+  const healthy = [];
+  state.proxyResults.forEach((value, key) => { if(value && value.ok && !String(key).startsWith('loc:')) healthy.push(key); });
+  if(!healthy.length) return state.activeProxy || '';
+  const current = state.activeProxy || '';
+  const index = healthy.indexOf(current);
+  const next = healthy[(index + 1 + healthy.length) % healthy.length];
+  state.activeProxy = next;
+  store.set('s.activeproxy', next);
+  return next;
 }
 
 function getFlagCssUrl(cc){

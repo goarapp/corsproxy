@@ -133,6 +133,7 @@ function hydrateSettings(){
   if($('#set-ua'))$('#set-ua').value=s.ua;
   if($('#set-wisp'))$('#set-wisp').value=s.customWisp||'wss://wisp.mercurywork.shop/';
   setSwitch('#set-clear-cache-session', s.clearCacheOnFreshSession !== false);
+  setSwitch('#set-auto-proxy-rotation', s.autoProxyRotation === true);
   if(typeof SessionHarVault !== 'undefined') SessionHarVault.renderSessionsList();
   if($('#set-ua-preset'))$('#set-ua-preset').value=s.uaPreset;
   updateProxyDropdown();
@@ -239,6 +240,7 @@ function applyCustomCaPem(pem){
 bindSwitch('#set-ch-headers',on=>{state.settings.chHeaders=on;store.set('s.chheaders',on);});
 bindSwitch('#set-speculation',on=>{state.settings.speculation=on;store.set('s.speculation',on);});
 bindSwitch('#set-auto-fast-proxy',on=>{state.settings.autoFastProxy=on;store.set('s.autofastproxy',on);if(on)selectFastestProxyNode();});
+bindSwitch('#set-auto-proxy-rotation',on=>{state.settings.autoProxyRotation=on;store.set('s.autoproxyrotation',on);if(!on){state.activeProxy='';store.set('s.activeproxy','');}else if(typeof loadProxyList==='function'){loadProxyList().catch(()=>{});}});
 bindSwitch('#set-spoof-screen',on=>{state.settings.spoofScreen=on;store.set('s.spoofscreen',on);});
 bindSwitch('#set-voice-chat',on=>{state.settings.voiceChat=on;store.set('s.voicechat',on);});
 if($('#ca-refresh-btn'))$('#ca-refresh-btn').onclick=async()=>{

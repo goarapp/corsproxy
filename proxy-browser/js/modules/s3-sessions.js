@@ -5,6 +5,15 @@ PB.register('S3Sessions', {
   vercelVaultReady: false,
   vercelVaultChecked: false,
 
+  getApiHeaders(){
+    try{
+      const queryKey = new URLSearchParams(location.search).get('apikey');
+      if(queryKey) store.set('pb.corsproxy.api_key', queryKey.trim());
+    }catch(_){ }
+    const key = String(store.get('pb.corsproxy.api_key', '') || '').trim();
+    return key ? { 'x-api-key': key } : {};
+  },
+
   getSessionIdentity(){
     let id = store.get('pb.s3.session_id', '');
     let secret = store.get('pb.s3.session_secret', '');
@@ -52,7 +61,7 @@ PB.register('S3Sessions', {
         this.vercelVaultReady = false;
         return false;
       }
-      const res = await fetch('/api/session?health=1', { cache: 'no-store' });
+      const res = await fetch('/api/session?health=1', { cache: 'no-store', headers: this.getApiHeaders() });
       if(res.ok){
         const j = await res.json();
         this.vercelVaultReady = Boolean(j && j.ok && j.configured);
@@ -85,7 +94,7 @@ PB.register('S3Sessions', {
       if(vaultOk && sessionId){
         return fetch(`/api/session?id=${encodeURIComponent(sessionId)}`, {
           method,
-          headers: bodyStr ? { 'Content-Type': 'application/json' } : {},
+          headers: { ...this.getApiHeaders(), ...(bodyStr ? { 'Content-Type': 'application/json' } : {}) },
           body: method === 'PUT' ? bodyStr : undefined
         });
       }

@@ -7,6 +7,7 @@ import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
 
 export async function setupVite(app: Express, server: Server) {
+  app.use("/proxy-browser", express.static(path.resolve(process.cwd(), "proxy-browser"), { index: "index.html" }));
   const isManagedPreview = Boolean(process.env.MANUS_PROJECT_ID || process.env.MANUS_WEBDEV_PROJECT_ID);
   const serverOptions = {
     middlewareMode: true,
@@ -52,6 +53,7 @@ export async function setupVite(app: Express, server: Server) {
 }
 
 export function serveStatic(app: Express) {
+  app.use("/proxy-browser", express.static(path.resolve(process.cwd(), "proxy-browser"), { index: "index.html" }));
   const distPath =
     process.env.NODE_ENV === "development"
       ? path.resolve(import.meta.dirname, "../..", "dist", "public")

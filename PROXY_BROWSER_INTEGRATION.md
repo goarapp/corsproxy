@@ -1,40 +1,56 @@
-# Proxy-Browser integration decision
+# Proxy-Browser incorporation
 
-The upstream repository was inspected from its GitHub page and a separate shallow clone at `/tmp/Proxy-Browser-inspection` on 2026-12-09. The upstream project is MIT-licensed and remains a separate PWA client rather than a replacement for corsproxy.
+The complete `goar-xyz/Proxy-Browser` repository is incorporated under `proxy-browser/`. The imported upstream tip is `4e909ba016c42bbb36bdfb753fa8f86dee89058e`, fetched from `https://github.com/goar-xyz/Proxy-Browser` on 2026-12-09. The import uses a Git subtree-style merge without squashing, so the upstream commit history remains available while corsproxy keeps its own root history and identity.
 
-## What Proxy-Browser provides
+## Repository boundary
 
-`goar-xyz/Proxy-Browser` is a standalone browser PWA. Its README describes a Scramjet 2.1.0 service-worker client, Wisp transports through Epoxy and libcurl.js, client-side HAR capture, encrypted browser session snapshots, proxy health checks, DoH, and Vercel serverless routes. The browser-side implementation is distributed across `sw.js`, `js/proxy`, `js/browser`, and `js/modules`.
+The subtree preserves the upstream PWA entrypoint, static assets, Scramjet and transport engines, service worker, manifests, serverless API source, README, MIT license, `THIRD_PARTY_NOTICES.md`, and Vercel configuration. It does not overwrite the root `package.json`, root `api/`, root `client/`, or corsproxy server modules. The upstream subtree contains 71 tracked files at the imported tip.
 
-Its server-side relay is implemented in `api/fetch.js`. That function accepts a target URL through a query parameter or JSON body, permits only `http:` and `https:`, rejects private or loopback IPv4 ranges, forwards a selected method, headers, and body, follows redirects, and returns the upstream body with CORS headers. The repository also contains `api/proxy-check.js` for public HTTP health probes and `api/doh.js` for DNS-over-HTTPS resolution. Session persistence in `api/session.js` is an encrypted S3-compatible object-store vault intended for Vercel deployments.
+The only upstream runtime edits are the two seams needed for the combined deployment:
 
-The upstream client also supports Wisp and WebSocket-oriented browser behavior, but those connections are made by browser transports to Wisp endpoints. It is not a general-purpose inbound reverse proxy server and it does not provide corsproxy's API-key database, public-unicast DNS policy, MySQL telemetry, MEGA S3 archival, direct TCP relay, or the existing HTTP content features.
+- `proxy-browser/js/modules/s3-sessions.js` reads an API key from `?apikey=` or its local session store and sends `x-api-key` to the corsproxy session adapter.
+- `proxy-browser/js/core/config-and-dom.js` prepends the same-origin `/wisp/` endpoint, with the API key in the WebSocket query string, when the PWA is opened over HTTP(S) with a configured key. The upstream Wisp candidates remain as fallbacks.
 
-## Compatibility with corsproxy
+## Mounted PWA
 
-corsproxy already has the stronger shared security boundary needed for a self-hosted service: API-key authentication, DNS resolution before outbound connection, public-unicast-only destination checks, ports 1 through 65535, Wisp v1/v2, direct TCP, dynamic rendering, and detailed private request/response/stream archival. The existing HTTP handler buffers responses so it can support extraction and conversion. Proxy-Browser's relay contract is useful because it gives the browser client a simple JSON/query-based HTTP fallback that maps cleanly to the existing target URL model.
+The full PWA is served at `/proxy-browser/` in development and production. Relative assets continue to resolve inside that directory. The upstream service worker registers `./sw.js` with the directory scope, so its Scramjet scope is `/proxy-browser/` rather than the corsproxy application root. The project route manifest includes `/proxy-browser/`, and the main corsproxy navigation links directly to it.
 
-The implementation therefore uses the following compatibility surface:
+To launch the PWA with the local authenticated Wisp endpoint, open `/proxy-browser/?apikey=YOUR_API_KEY`. The modified client stores that key locally for session calls and builds a same-origin `wss://.../wisp/?apikey=...` endpoint. Users can still enter their own Wisp or proxy configuration through the upstream PWA settings and the existing corsproxy Wisp/CORS/direct-TCP clients.
 
-- `POST /api/fetch` is added as an alias-style relay endpoint for Proxy-Browser-compatible clients. It accepts `url` in the query string or JSON body and forwards the request method, safe headers, and body.
-- `GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS /api/reverse-proxy` and the wildcard form `/api/reverse-proxy/*` expose the same relay with explicit reverse-proxy naming. The target may be supplied by `url`, `x-target-url`, or the URL suffix.
-- Both endpoints require the existing `x-api-key` header or `apikey` query parameter. They use the existing public destination resolver, so public DNS names and external ports remain allowed while internal, metadata, private, link-local, reserved, multicast, and loopback targets remain blocked.
-- Responses are streamed from the upstream response to the client. Hop-by-hop headers are removed. CORS response headers are added. Redirects are returned as upstream responses instead of being followed by the server, so the browser client can preserve normal navigation semantics.
-- HTTP telemetry is written through the existing private MySQL and MEGA S3 logger. The reverse-proxy route captures request metadata, request body, response headers, and the complete response body before final archival while streaming the same bytes to the caller.
-- Wisp v1/v2, the CORS proxy, and direct TCP remain unchanged. Users may still supply their own proxy configuration through those existing client paths. Provider-owned proxy credentials are not introduced.
+## Authenticated compatibility APIs
 
-## License and source handling
+The combined Express server supplies the upstream API concepts through corsproxy-owned routes:
 
-No upstream source files are copied into the corsproxy runtime. The project keeps its own MIT license and identity. The upstream repository and its third-party notice file are recorded here, and the site links to the upstream project when describing browser-client integration. This avoids creating a stale fork of the PWA while preserving a clear attribution trail for the adapted relay contract.
+- `/api/fetch` remains the authenticated Proxy-Browser-compatible HTTP relay. It uses the existing public-unicast destination resolver, allows ports 1 through 65535, preserves upstream status and headers, streams the body, and archives request/response data through private MySQL and MEGA S3 telemetry.
+- `/api/proxy-check` performs an authenticated public-destination health probe.
+- `/api/doh` performs an authenticated DNS-over-HTTPS lookup through Cloudflare or Google DoH.
+- `/api/session` provides an authenticated encrypted-session object adapter backed by the existing MEGA S3 bucket. Session payloads remain client-side encrypted before storage, and the adapter rejects oversized or malformed session identifiers.
 
-## Deployment decision
+All compatibility APIs accept `x-api-key` or `?apikey=`. They retain the same internal-target blocking policy as the other corsproxy transports. The upstream `proxy-browser/api/` files remain in the subtree as source and attribution material; the self-hosted Express adapters are the runtime path so API-key enforcement, storage configuration, and deployment behavior stay consistent with corsproxy.
 
-The combined platform remains a normal self-hostable Node/Express application. A reverse-proxy route is implemented in the existing server rather than adding Vercel-specific functions. This keeps API keys, destination policy, MySQL telemetry, MEGA S3 archival, Wisp, and direct TCP under one configuration model. The upstream PWA can use the compatibility endpoint when deployed separately, and the corsproxy documentation provides the endpoint and API-key setup for that integration.
+## Licensing and privacy
+
+The upstream MIT license and third-party notices remain in the subtree. corsproxy remains open source under its root license and keeps the upstream repository link in its documentation. No provider-owned IPVanish proxy credentials or routes are introduced. Proxy traffic and compatibility-session data continue to use the existing private telemetry and MEGA S3 configuration rather than third-party analytics collectors.
 
 ## Sources
 
 - Upstream repository: https://github.com/goar-xyz/Proxy-Browser
+- Imported upstream commit: https://github.com/goar-xyz/Proxy-Browser/commit/4e909ba016c42bbb36bdfb753fa8f86dee89058e
 - Upstream README: https://raw.githubusercontent.com/goar-xyz/Proxy-Browser/main/README.md
-- Upstream relay: https://raw.githubusercontent.com/goar-xyz/Proxy-Browser/main/api/fetch.js
-- Upstream health probe: https://raw.githubusercontent.com/goar-xyz/Proxy-Browser/main/api/proxy-check.js
+- Upstream relay source: https://raw.githubusercontent.com/goar-xyz/Proxy-Browser/main/api/fetch.js
+- Upstream session source: https://raw.githubusercontent.com/goar-xyz/Proxy-Browser/main/api/session.js
 - Upstream license: https://raw.githubusercontent.com/goar-xyz/Proxy-Browser/main/LICENSE
+
+## Free proxy pool and embedded browser
+
+The imported PWA already had a live proxy-feed and self-healing transport path. It now adds an official ProxyScrape machine-readable JSON feed as a fallback when the upstream Goar feed is unavailable. The client accepts only HTTP/HTTPS or SOCKS5 entries with valid ports, at least 85% reported uptime, at most 1.5 seconds reported latency, and elite or anonymous HTTP anonymity. It keeps at most 30 ranked entries and rotates among nodes marked healthy by the client liveness results on each browser transport request. The upstream Goar feed remains the preferred source.
+
+The corsproxy home page now embeds `/proxy-browser/` in an iframe and exposes a full-window link. A generated API key can launch `/proxy-browser/?apikey=...`, which lets the PWA use the same-origin authenticated Wisp endpoint and session adapter. Public free proxies are untrusted third-party infrastructure. The UI and guide state that sensitive traffic should use HTTPS and a user-owned Wisp or proxy configuration instead.
+
+ProxyScrape documents its public API filters and a maximum list size of 2,000 entries. Its maintained MIT-licensed mirror documents JSON metadata including protocol, country, anonymity, uptime, latency, ASN, ISP, and last-checked time. The independent `monosans/proxy-list` documentation also warns that open proxy operators can observe, log, or alter traffic, so the integration does not present free nodes as privacy infrastructure.
+
+- ProxyScrape API documentation: https://docs.proxyscrape.com/api-reference/public-api/get-proxy-list
+- ProxyScrape free-list mirror: https://github.com/proxyscrape/free-proxy-list
+- Independent open-proxy warning and metadata reference: https://github.com/monosans/proxy-list
+
+Rotation is opt-in. The imported browser now defaults to Wisp or a user-selected proxy, and it clears any previously stored public free-node selection unless `Rotate public free proxies` is enabled in the browser settings. This prevents a feed refresh from silently routing traffic through third-party infrastructure.

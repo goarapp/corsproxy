@@ -181,6 +181,12 @@ print(data)`;
             >
               Docs Guide
             </Link>
+            <a
+              href="/proxy-browser/"
+              className="text-xs text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md transition-colors"
+            >
+              Proxy Browser
+            </a>
             <Button
               size="sm"
               onClick={scrollToKeyGen}
@@ -240,6 +246,31 @@ print(data)`;
               </Button>
             </div>
           </motion.div>
+        </div>
+      </section>
+
+      {/* ── Embedded Proxy Browser ─────────────────────────────────── */}
+      <section className="py-12 border-t border-border/50">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-5">
+            <div>
+              <p className="text-xs uppercase tracking-[0.18em] text-primary mb-2">Proxy Browser</p>
+              <h2 className="text-2xl font-bold tracking-tight">A browser window inside corsproxy</h2>
+              <p className="text-sm text-muted-foreground mt-2 max-w-2xl">
+                The full MIT-licensed Proxy-Browser PWA runs in the mounted window below. Generate an API key, then launch it with <code className="text-foreground">?apikey=</code> to use authenticated Wisp and private session storage.
+              </p>
+            </div>
+            <a href="/proxy-browser/" className="text-sm text-primary hover:underline whitespace-nowrap">Open full window →</a>
+          </div>
+          <div className="rounded-xl border border-border bg-black p-1 shadow-2xl">
+            <iframe
+              title="Embedded Proxy-Browser"
+              src="/proxy-browser/"
+              className="w-full h-[620px] rounded-lg bg-[#0b0f17]"
+              loading="lazy"
+              allow="fullscreen; clipboard-read; clipboard-write"
+            />
+          </div>
         </div>
       </section>
 
@@ -374,6 +405,14 @@ print(data)`;
                       query parameter.
                     </p>
                   </div>
+                  <a
+                    href={`/proxy-browser/?apikey=${encodeURIComponent(generatedKey)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-center w-full h-10 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
+                  >
+                    Launch authenticated Proxy Browser
+                  </a>
                 </motion.div>
               )}
             </div>

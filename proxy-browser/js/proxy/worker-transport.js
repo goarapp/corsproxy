@@ -1275,7 +1275,7 @@ function _workerFetchFallback(url,opts={}){
       headers:reqHeaders,
       body:reqBody,
       referer:opts.referer||'',
-      proxy:state.activeProxy,
+      proxy:typeof selectNextHealthyProxy === 'function' ? selectNextHealthyProxy() : state.activeProxy,
       wantBinary:!!opts.wantBinary,
       cookies:state.settings.cookies,
       acceptLang:getEffectiveAcceptLanguage(),

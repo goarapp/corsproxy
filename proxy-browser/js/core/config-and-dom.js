@@ -100,8 +100,21 @@ const GEO_LOCATION_PROFILES = [
   builtin: true
 }));
 
+const corsproxyWisp = (() => {
+  try {
+    const queryKey = new URLSearchParams(location.search).get('apikey');
+    const stored = JSON.parse(localStorage.getItem('pb.corsproxy.api_key') || 'null');
+    const key = String(queryKey || stored || '').trim();
+    if(!key || !/^https?:$/i.test(location.protocol)) return null;
+    const u = new URL('/wisp/', location.href);
+    u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    u.searchParams.set('apikey', key);
+    return u.href;
+  } catch(_) { return null; }
+})();
+
 const ENGINE = {
-  wispUrls: ["d3NzOi8vd2lzcC5tZXJjdXJ5d29yay5zaG9wLw==", "d3NzOi8vd2lzcC5tZXJjdXJ5d29yay5zaG9wL3dpc3Av", "d3NzOi8vd2lzcC5rdG9nLmV1Lw==", "d3NzOi8vYW51cmEucHJvLw==", "d3NzOi8vd2lzcC5yaHcub25lLw=="].map(s => atob(s)),
+  wispUrls: [corsproxyWisp, "d3NzOi8vd2lzcC5tZXJjdXJ5d29yay5zaG9wLw==", "d3NzOi8vd2lzcC5tZXJjdXJ5d29yay5zaG9wL3dpc3Av", "d3NzOi8vd2lzcC5rdG9nLmV1Lw==", "d3NzOi8vYW51cmEucHJvLw==", "d3NzOi8vd2lzcC5yaHcub25lLw=="].filter(Boolean).map(s => s.startsWith('ws') ? s : atob(s)),
   wispProbes: [
     "http://example.com/",
     "http://httpbin.org/ip"
