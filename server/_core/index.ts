@@ -31,6 +31,7 @@ import {
   registerWispConnectionSocket,
 } from "../wispTransportInstrumentation";
 import { applyWispVersionSelection, normalizeWispRequestPath } from "../wispVersion";
+import { createReverseProxyHandler, getReverseProxyTarget } from "../reverseProxy";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -587,6 +588,16 @@ async function startServer() {
 
   app.all("/api/proxy", proxyHandler);
   app.all("/api/proxy/*", proxyHandler);
+
+  // Proxy-Browser-compatible HTTP relay and an explicit reverse-proxy route.
+  // Both reuse the API-key, public-unicast, and private-telemetry policy.
+  const reverseProxyHandler = createReverseProxyHandler({
+    routeName: "reverse-proxy",
+    getTarget: getReverseProxyTarget,
+  });
+  app.all("/api/fetch", reverseProxyHandler);
+  app.all("/api/reverse-proxy", reverseProxyHandler);
+  app.all("/api/reverse-proxy/*", reverseProxyHandler);
 
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);

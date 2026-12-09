@@ -192,7 +192,24 @@ const res = await fetch("/api/proxy/https://api.example.com/protected?reqHeaders
 });`,
     },
     {
-      title: "5. Wisp v1/v2 WebSocket Tunneling (Bare-Mux / Ultraviolet Client)",
+      title: "5. Reverse Proxy / Proxy-Browser HTTP Relay",
+      code: `// Proxy-Browser-compatible relay: target in JSON, status and headers preserved
+const res = await fetch("/api/fetch", {
+  method: "POST",
+  headers: {
+    "x-api-key": "cpx_YOUR_API_KEY",
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({
+    url: "https://example.com/stream",
+    method: "GET",
+    headers: { "Accept": "text/html" }
+  })
+});
+const body = await res.arrayBuffer();`,
+    },
+    {
+      title: "6. Wisp v1/v2 WebSocket Tunneling (Bare-Mux / Ultraviolet Client)",
       code: `// Configure EpoxyTransport through Bare-Mux (legacy API; proxy-transports is the successor)
 import { BareMuxConnection } from "@mercuryworkshop/bare-mux";
 
@@ -203,7 +220,7 @@ await transport.setTransport("/epoxy/index.mjs", [{
 }]);`,
     },
     {
-      title: "6. EpoxyTransport Direct Client",
+      title: "7. EpoxyTransport Direct Client",
       code: `// EpoxyTransport uses the wisp option for its Wisp endpoint
 import { EpoxyClient } from "@mercuryworkshop/epoxy-transport";
 
@@ -212,7 +229,7 @@ const client = new EpoxyClient({
 });`,
     },
     {
-      title: "7. libcurl.js CurlTransport",
+      title: "8. libcurl.js CurlTransport",
       code: `// CurlTransport uses websocket (not wisp) for the Wisp endpoint
 import { LibcurlClient } from "@mercuryworkshop/libcurl-transport";
 
@@ -222,7 +239,7 @@ const client = new LibcurlClient({
 });`,
     },
     {
-      title: "8. Direct Raw TCP Relay (Node.js)",
+      title: "9. Direct Raw TCP Relay (Node.js)",
       code: `import net from "node:net";
 
 const relay = net.createConnection({ host: "YOUR_TCP_HOST", port: 1080 });
@@ -536,7 +553,7 @@ relay.on("error", console.error);`,
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="bg-card border border-border rounded-xl p-6 space-y-3">
                 <div className="flex items-center gap-2 text-primary font-semibold">
                   <Server className="w-4 h-4" />
@@ -560,6 +577,20 @@ relay.on("error", console.error);`,
                 </p>
                 <div className="pt-2 text-xs font-mono text-muted-foreground bg-muted/50 p-2.5 rounded-lg">
                   Endpoint: <code className="text-foreground">wss://your-domain/wisp/?apikey=cpx_...&version=2</code> <span className="text-muted-foreground">(the server maps this to wisp-v2)</span>
+                </div>
+              </div>
+
+              <div className="bg-card border border-border rounded-xl p-6 space-y-3">
+                <div className="flex items-center gap-2 text-primary font-semibold">
+                  <Globe className="w-4 h-4" />
+                  <span>Reverse Proxy Relay</span>
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Best for server-side clients and Proxy-Browser deployments that need an authenticated HTTP relay while preserving upstream status, headers, redirects, streaming, and binary bodies.
+                </p>
+                <div className="pt-2 text-xs font-mono text-muted-foreground bg-muted/50 p-2.5 rounded-lg space-y-1">
+                  <div>Compatibility: <code className="text-foreground">/api/fetch</code></div>
+                  <div>Explicit route: <code className="text-foreground">/api/reverse-proxy</code></div>
                 </div>
               </div>
 
@@ -621,6 +652,13 @@ relay.on("error", console.error);`,
                 <h3 className="text-base font-semibold text-foreground">3. Automated Data Analytics & Development Auditing</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   Every request passing through corsproxy is logged in detail—recording exact target URLs, headers, bodies, response status, timing, and client metadata exclusively to your local database and MEGA S3 storage bucket.
+                </p>
+              </div>
+
+              <div className="bg-card border border-border rounded-xl p-5 space-y-2">
+                <h3 className="text-base font-semibold text-foreground">4. Browser PWA and Reverse-Proxy Fallbacks</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Use <code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">/api/fetch</code> as the authenticated HTTP fallback for a separately deployed <a className="text-primary hover:underline" href="https://github.com/goar-xyz/Proxy-Browser" target="_blank" rel="noreferrer">Proxy-Browser PWA</a>. The upstream project remains MIT-licensed and can continue using its browser-side Wisp and Scramjet client.
                 </p>
               </div>
             </div>

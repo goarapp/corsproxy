@@ -217,7 +217,7 @@ print(data)`;
             </h1>
 
             <p className="text-base sm:text-lg text-muted-foreground max-w-xl mx-auto mb-10 leading-relaxed">
-              A production-grade, open-source proxy stack featuring advanced HTTP CORS forwarding, content extraction, and MercuryWorkshop Wisp WebSocket tunneling.
+              An open-source proxy stack for CORS forwarding, authenticated reverse-proxy relays, browser PWA fallbacks, and Mercury Workshop Wisp WebSocket tunneling.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -246,7 +246,7 @@ print(data)`;
       {/* ── Features ───────────────────────────────────────────────── */}
       <section className="py-20 border-t border-border/50">
         <div className="max-w-5xl mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
             <FeatureCard
               icon={Zap}
               title="Zero Configuration"
@@ -261,6 +261,11 @@ print(data)`;
               icon={Globe}
               title="Full CORS Support"
               description="Adds proper Access-Control headers to every response. Handles preflight OPTIONS requests automatically."
+            />
+            <FeatureCard
+              icon={Terminal}
+              title="Reverse Proxy Relay"
+              description="Use /api/fetch or /api/reverse-proxy for authenticated relays that preserve upstream status, headers, streaming, redirects, and binary bodies."
             />
           </div>
         </div>
