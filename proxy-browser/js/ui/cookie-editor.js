@@ -108,6 +108,23 @@ const CookieEditorLib = {
       return this.parseNetscape(t);
     }
     return this.parseHeaderString(t, defaultDomain);
+  },
+  parseImportBundle(rawText, defaultDomain = 'google.com'){
+    const t = String(rawText || '').trim();
+    if(t.startsWith('{')){
+      const data = JSON.parse(t);
+      if(Array.isArray(data.cookies) && (data.profile || data.profileSync || data.metadata || data.sessionUuid || data._sessionState)){
+        const snap = data.profile || data.profileSync || data.metadata || {};
+        const session = data._sessionState || {};
+        const sessionProfile = {
+          proxy: session.activeProxy,
+          location: session.customLocation,
+          fingerprint: session.fingerprint
+        };
+        return { cookies: this.parseJSON(JSON.stringify(data.cookies), defaultDomain), profile: Object.assign({}, sessionProfile, session.profile || {}, snap) };
+      }
+    }
+    return { cookies: this.autoParse(t, defaultDomain), profile: {} };
   }
 };
 
@@ -290,12 +307,18 @@ $('#ce-io-confirm').onclick = () => {
     const tab = getActiveTab();
     let defDomain = 'google.com';
     try{ if(tab && tab.url && !isSandboxContainerUrl(tab.url)) defDomain = new URL(tab.url).hostname; }catch(_){}
-    const imported = CookieEditorLib.autoParse(raw, defDomain);
-    const keys = new Set(imported.map(c => `${c.domain}|${c.name}|${c.path||'/'}`));
-    state.cookieJar = state.cookieJar.filter(c => !keys.has(`${c.domain||''}|${c.name}|${c.path||'/'}`)).concat(imported);
-    persistCookieJar();
+    const bundle = CookieEditorLib.parseImportBundle(raw, defDomain);
+    const result = PB.Profile && typeof PB.Profile.applyCookieImport === 'function'
+      ? PB.Profile.applyCookieImport(bundle)
+      : (() => {
+          const keys = new Set(bundle.cookies.map(c => `${c.domain}|${c.name}|${c.path||'/'}`));
+          state.cookieJar = state.cookieJar.filter(c => !keys.has(`${c.domain||''}|${c.name}|${c.path||'/'}`)).concat(bundle.cookies);
+          persistCookieJar();
+          return { imported: bundle.cookies.length, synchronized: false };
+        })();
     $('#ce-io-modal').classList.remove('on');
     renderCookies();
+    if(result && result.synchronized) showError('Cookies imported', `${result.imported} cookies imported and the matching profile settings were applied.`);
   }catch(err){
     showError('Import Error', String(err.message || err));
   }

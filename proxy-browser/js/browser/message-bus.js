@@ -59,8 +59,13 @@ window.addEventListener('message',async(e)=>{
     let navUrl=d.url;
     if(typeof DeepSearchEngine!=='undefined'&&DeepSearchEngine.unwrapRedirectUrl)navUrl=DeepSearchEngine.unwrapRedirectUrl(navUrl);
     if(d.method==='POST'&&d.body&&typeof FirefoxGeckoWasmEngine!=='undefined')FirefoxGeckoWasmEngine.captureFormAuthIfPresent(navUrl,d.body);
-    if(d.newTab)newTab(navUrl,{openerTabId:(()=>{for(const t of state.tabs.values()){if(t.iframe&&t.iframe.contentWindow===e.source)return t.id;}return null;})()});
+    const openerTabId=(()=>{for(const t of state.tabs.values()){if(t.iframe&&t.iframe.contentWindow===e.source)return t.id;}return null;})();
+    if(d.newTab)newTab(navUrl,{openerTabId,popupId:d.popupId||null,windowName:d.target||'_blank'});
     else{const tab=getActiveTab();if(tab)tab.navigate(navUrl,d.method||'GET',d.body||null,true,d.contentType||null);}
+  }
+  if(d.type==='close-popup'&&d.popupId){
+    const popup=Array.from(state.tabs.values()).find(t=>t.popupId===d.popupId);
+    if(popup){ const openerId=popup.openerTabId; closeTab(popup.id); if(openerId&&state.tabs.has(openerId)) activateTab(openerId); }
   }
   if(d.type==='download-link'){
     const target=d.url;

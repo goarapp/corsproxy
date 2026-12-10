@@ -750,12 +750,18 @@ function navInjectRuntime(BASE_URL,ORIGIN,IS_DESKTOP,INITIAL_COOKIES,INITIAL_STO
   // AI Voice & Microphone Passthrough (Enables ChatGPT Voice Chat & Audio Capture inside proxied iframe)
   try{
     if(!navigator.mediaDevices) navigator.mediaDevices = {};
-    if(!navigator.mediaDevices.getUserMedia){
-      navigator.mediaDevices.getUserMedia = function(constraints){
-        if(window.parent && window.parent.navigator && window.parent.navigator.mediaDevices && window.parent.navigator.mediaDevices.getUserMedia){
-          return window.parent.navigator.mediaDevices.getUserMedia(constraints);
-        }
-        return Promise.reject(new DOMException('Permission denied or audio capture unavailable', 'NotAllowedError'));
+    navigator.mediaDevices.getUserMedia = function(constraints){
+      var host = window.parent && window.parent.PB && window.parent.PB.MediaSources;
+      if(host && typeof host.getUserMedia === 'function') return host.getUserMedia(constraints || {});
+      if(window.parent && window.parent.navigator && window.parent.navigator.mediaDevices && window.parent.navigator.mediaDevices.getUserMedia){
+        return window.parent.navigator.mediaDevices.getUserMedia(constraints || {});
+      }
+      return Promise.reject(new DOMException('Permission denied or audio capture unavailable', 'NotAllowedError'));
+    };
+    if(!navigator.mediaDevices.enumerateDevices){
+      navigator.mediaDevices.enumerateDevices = function(){
+        var md = window.parent && window.parent.navigator && window.parent.navigator.mediaDevices;
+        return md && md.enumerateDevices ? md.enumerateDevices() : Promise.resolve([]);
       };
     }
   }catch(_){}
@@ -2196,7 +2202,7 @@ function navInjectRuntime(BASE_URL,ORIGIN,IS_DESKTOP,INITIAL_COOKIES,INITIAL_STO
       return;
     }
     e.preventDefault();
-    post({type:'nav',url:targetHref,method:'GET',newTab:a.target==='_blank'});
+    post({type:'nav',url:targetHref,method:'GET',newTab:a.target==='_blank',target:a.target||'_self'});
   }
 
   function handleFormSubmission(form, submitter){
@@ -2223,9 +2229,9 @@ function navInjectRuntime(BASE_URL,ORIGIN,IS_DESKTOP,INITIAL_COOKIES,INITIAL_STO
     if(method === 'GET'){
       var u = new SafeURL(action);
       if(data) u.search = u.search ? (u.search + '&' + data) : ('?' + data);
-      post({type:'nav', url:u.toString(), method:'GET', newTab:form.target==='_blank'});
+      post({type:'nav', url:u.toString(), method:'GET', newTab:form.target==='_blank', target:form.target||'_self'});
     }else{
-      post({type:'nav', url:action, method:method, body:data, contentType:enctype, newTab:form.target==='_blank'});
+      post({type:'nav', url:action, method:method, body:data, contentType:enctype, newTab:form.target==='_blank', target:form.target||'_self'});
     }
   }
 
@@ -2278,9 +2284,9 @@ function navInjectRuntime(BASE_URL,ORIGIN,IS_DESKTOP,INITIAL_COOKIES,INITIAL_STO
       name: targetName || '_blank',
       location: {
         get href(){ return resolved; },
-        set href(v){ resolved = resolvePageUrl(v); post({type:'nav', url:resolved, method:'GET', newTab:true, popupId:popupId}); },
-        assign: function(v){ resolved = resolvePageUrl(v); post({type:'nav', url:resolved, method:'GET', newTab:true, popupId:popupId}); },
-        replace: function(v){ resolved = resolvePageUrl(v); post({type:'nav', url:resolved, method:'GET', newTab:false, popupId:popupId}); }
+        set href(v){ resolved = resolvePageUrl(v); post({type:'nav', url:resolved, method:'GET', newTab:true, popupId:popupId, target:targetName||'_blank'}); },
+        assign: function(v){ resolved = resolvePageUrl(v); post({type:'nav', url:resolved, method:'GET', newTab:true, popupId:popupId, target:targetName||'_blank'}); },
+        replace: function(v){ resolved = resolvePageUrl(v); post({type:'nav', url:resolved, method:'GET', newTab:false, popupId:popupId, target:targetName||'_self'}); }
       },
       focus: function(){},
       blur: function(){},
@@ -2289,7 +2295,7 @@ function navInjectRuntime(BASE_URL,ORIGIN,IS_DESKTOP,INITIAL_COOKIES,INITIAL_STO
     };
     try{
       if(!window.__sjWebViewManaged && resolved && !/^about:blank$/i.test(resolved)){
-        post({type:'nav', url:resolved, method:'GET', newTab:true, popupId:popupId});
+        post({type:'nav', url:resolved, method:'GET', newTab:true, popupId:popupId, target:targetName||'_blank'});
       }
     }catch(e){}
     return virtualPopup;

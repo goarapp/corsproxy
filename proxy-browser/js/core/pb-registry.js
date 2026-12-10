@@ -1,7 +1,7 @@
 "use strict";
 
 /* ===================== MODULAR FRAMEWORK REGISTRY (PB) ===================== */
-const PB = window.PB = {
+const PB = window.PB = (window.PB && window.PB._modules) ? window.PB : {
   _modules: new Map(),
   register(name, mod){
     this._modules.set(name, mod);

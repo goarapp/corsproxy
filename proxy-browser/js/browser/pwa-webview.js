@@ -347,24 +347,17 @@
                 target,
                 windowFeatures
               ) {
-                const newWindow = originalOpen.apply(
-                  iframe.contentWindow,
-                  arguments
-                );
-                Promise.resolve(
-                  webView.emit(
-                    "onCreateWindow",
-                    viewId,
-                    url2,
-                    target,
-                    windowFeatures
-                  )
-                ).then(function (handledByClient) {
-                  if (handledByClient && newWindow) {
-                    newWindow.close();
-                  }
-                });
-                return newWindow;
+                const openArgs = arguments;
+                let nativeWindow = null;
+                Promise.resolve(webView.emit("onCreateWindow", viewId, url2, target, windowFeatures))
+                  .then(function (handledByClient) {
+                    if (!handledByClient) {
+                      nativeWindow = originalOpen.apply(iframe.contentWindow, openArgs);
+                    }
+                  });
+                // The browser-side injector supplies a virtual Window. Returning null here
+                // prevents a platform WebView from escaping before the in-app tab is created.
+                return nativeWindow;
               };
 
               const originalPrint = iframe.contentWindow.print;

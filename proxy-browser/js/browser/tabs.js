@@ -11,6 +11,9 @@ class Tab{
     this.detectedMedia=[];
     this.consoleLogs=[];
     this.webView=null;
+    this.openerTabId=null;
+    this.popupId=null;
+    this.windowName='';
     this.createElement();
   }
   createElement(){
@@ -401,14 +404,14 @@ class Tab{
     wv.on('onExitFullscreen', () => {
       document.body.classList.remove('wv-fullscreen');
     });
-    wv.on('onCreateWindow', (_vid, newUrl) => {
+    wv.on('onCreateWindow', (_vid, newUrl, targetName) => {
       if(state.settings.blockPopups) return true;
       // Avoid double-opening when navInjectRuntime already handled window.open
       if(this._lastPopupUrl === newUrl && (Date.now() - (this._lastPopupAt || 0)) < 400) return true;
       if(newUrl && !isSandboxContainerUrl(newUrl)){
         this._lastPopupUrl = newUrl;
         this._lastPopupAt = Date.now();
-        newTab(newUrl);
+        newTab(newUrl, { openerTabId: this.id, popup: true, windowName: targetName || '_blank' });
         return true;
       }
       return false;
@@ -431,7 +434,7 @@ class Tab{
       'allow-top-navigation-by-user-activation allow-presentation'
     );
     f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');
-    f.setAttribute('allow','accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen');
+    f.setAttribute('allow','accelerometer; autoplay; camera; clipboard-write; encrypted-media; gyroscope; microphone; picture-in-picture; fullscreen');
     f.style.display='none';
     f.id='tab-iframe-'+this.id;
     this.iframe.replaceWith(f);
@@ -509,8 +512,14 @@ function updateBookmarkStar(){
 }
 
 function newTab(url='about:blank', opts={}){
+  if(opts && opts.windowName && opts.windowName !== '_blank' && opts.windowName !== '_self'){
+    const named = Array.from(state.tabs.values()).find(t => t.windowName === opts.windowName && t.openerTabId === opts.openerTabId);
+    if(named){ activateTab(named.id); if(url && url !== 'about:blank') named.navigate(url, 'GET', null, true); return named; }
+  }
   const tab=new Tab();
   if(opts && opts.openerTabId) tab.openerTabId=opts.openerTabId;
+  if(opts && opts.popupId) tab.popupId=opts.popupId;
+  if(opts && opts.windowName) tab.windowName=opts.windowName;
   state.tabs.set(tab.id,tab);
   activateTab(tab.id);
   if(url&&url!=='about:blank')tab.navigate(url,'GET',null,true);

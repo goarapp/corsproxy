@@ -155,7 +155,7 @@ async function handleMenuAction(action){
       store.set('s.adblock',state.settings.adblock);
       if(tab&&tab.url!=='about:blank')tab.navigate(tab.url,'GET',null,false);
       break;
-    case 'openapi': window.open('/openapi.json', '_blank', 'noopener,noreferrer'); break;
+    case 'openapi': newTab('/openapi.json', { openerTabId: state.activeTabId, popup: true, windowName: 'openapi' }); break;
     case 'settings':openSettings();break;
     case 'about':
       showError('About Proxy Browser','Proxy Browser — Private web browser PWA with live top-tier proxy routing, encrypted cloud sessions, full HAR capture, media streaming, and offline archiving.');
