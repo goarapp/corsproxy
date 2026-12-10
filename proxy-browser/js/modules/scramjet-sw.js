@@ -11,6 +11,8 @@ PB.register('ScramjetSW', {
   basePath: '/',
   prefix: '/scramjet/',
   lastError: null,
+  recoveryPromise: null,
+  transportRecoveryBound: false,
 
   CDN: {
     scramjetJs: 'https://cdn.jsdelivr.net/npm/@mercuryworkshop/scramjet@2.1.0/dist/scramjet.js',
@@ -65,6 +67,12 @@ PB.register('ScramjetSW', {
       await navigator.serviceWorker.ready;
       const activeSw = reg.active || navigator.serviceWorker.controller;
       if(!activeSw) throw new Error('Service worker registered but not active yet — reload once to activate');
+      if(!this.transportRecoveryBound){
+        navigator.serviceWorker.addEventListener('message', (event) => {
+          if(event && event.data && event.data.type === 'pb-wisp-transport-error') this.recoverTransport().catch(() => {});
+        });
+        this.transportRecoveryBound = true;
+      }
 
       const wispUrl = (state.settings.customWisp && /^wss?:\/\//i.test(state.settings.customWisp))
         ? state.settings.customWisp
@@ -101,10 +109,36 @@ PB.register('ScramjetSW', {
   async updateWisp(wispUrl){
     if(!this.ready || !this.controller || !wispUrl) return;
     try{
-      this.transport = await this.createTransport(wispUrl);
-      this.controller.transport = this.transport;
+      const previous = this.transport;
+      const next = await this.createTransport(wispUrl);
+      this.transport = next;
+      this.controller.transport = next;
+      try{ if(previous && typeof previous.close === 'function') previous.close(); }catch(_){}
       this.updateStatusUI();
     }catch(_){}
+  },
+
+  async recoverTransport(){
+    if(!this.ready || !this.controller || this.recoveryPromise) return this.recoveryPromise;
+    this.recoveryPromise = (async () => {
+      const preferred = state.settings.customWisp && /^wss?:\/\//i.test(state.settings.customWisp)
+        ? state.settings.customWisp
+        : (state.wispUrl || (typeof getWispList === 'function' && getWispList()[0]) || ENGINE.wispUrls[0]);
+      if(!preferred) return false;
+      const previous = this.transport;
+      const next = await this.createTransport(preferred);
+      this.transport = next;
+      this.controller.transport = next;
+      try{ if(previous && typeof previous.close === 'function') previous.close(); }catch(_){}
+      this.lastError = null;
+      this.updateStatusUI();
+      return true;
+    })().catch((error) => {
+      this.lastError = String(error && error.message || error);
+      this.updateStatusUI();
+      return false;
+    }).finally(() => { this.recoveryPromise = null; });
+    return this.recoveryPromise;
   },
 
   navigateTab(tab, url){

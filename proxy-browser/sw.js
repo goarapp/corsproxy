@@ -76,6 +76,14 @@ function _emitSwHar(req, res, startedAt) {
   }
 }
 
+async function _notifyTransportError(error) {
+  try {
+    const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const message = String(error && error.message || error || "Wisp transport failed");
+    pages.forEach((client) => client.postMessage({ type: "pb-wisp-transport-error", error: message }));
+  } catch (_) {}
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(APP_CACHE)
@@ -109,6 +117,17 @@ self.addEventListener("fetch", (event) => {
           h.set("X-Content-Type-Options", "nosniff");
           return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
         } catch (_) { return res; }
+      }).catch((error) => {
+        event.waitUntil(_notifyTransportError(error));
+        return new Response(JSON.stringify({ error: "WISP_TRANSPORT_RESTARTING", retryable: true }), {
+          status: 503,
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "Retry-After": "1",
+            "X-PB-Wisp-Error": "transport-restarted"
+          }
+        });
       })
     );
     return;
