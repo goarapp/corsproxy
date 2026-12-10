@@ -371,25 +371,15 @@
             <input type="file" id="session-file-input" accept=".har,.json" style="display:none">
           </div>
         </div>
-                <div style="display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;margin-top:4px">
+        <div style="display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;margin-top:4px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
             <div>
-              <div style="font-size:12.5px;font-weight:600;color:var(--text)">Encrypted Resumable Cloud Sessions (AES-256-GCM)</div>
-              <div style="font-size:11px;color:var(--text-2)" id="s3-status-sub">Connecting to the corsproxy MEGA session vault…</div>
+              <div style="font-size:12.5px;font-weight:600;color:var(--text)">Browser session sync</div>
+              <div style="font-size:11px;color:var(--text-2)" id="s3-status-sub">Starting a private browser session…</div>
             </div>
             <button class="btn btn-sm" id="export-all-sessions-zip-btn" type="button">Export All (ZIP)</button>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-            <input type="text" id="s3-session-id" placeholder="Session ID" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font:11.5px ui-monospace,monospace">
-            <input type="password" id="s3-session-secret" placeholder="Client Encryption Key (AES-256-GCM)" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font:11.5px ui-monospace,monospace">
-            <input type="password" id="s3-api-key" placeholder="Browser session API key (cpx_…)" style="grid-column:1 / -1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font:11.5px ui-monospace,monospace">
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="btn primary btn-sm" id="s3-save-btn" type="button">Save Cloud Session</button>
-            <button class="btn btn-sm" id="s3-resume-btn" type="button">Resume Session</button>
-            <button class="btn btn-sm" id="s3-copy-link-btn" type="button">Copy Resume Link</button>
-          </div>
-          <div style="font-size:11px;color:var(--text-2);line-height:1.45">Sessions are encrypted in the browser and stored through the authenticated corsproxy MEGA adapter. MEGA credentials never reach this page.</div>
+          <div style="font-size:11px;color:var(--text-2);line-height:1.45">Your API key identifies this browser session. Open this browser with <code>?apikey=…</code> to resume it; no session ID, client encryption key, or separate resume secret is required.</div>
         </div>
         <div id="saved-sessions-list" style="display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto;padding-top:4px"></div>
       </div>

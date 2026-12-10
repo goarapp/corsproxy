@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { registerProxyBrowserCompatRoutes } from "./proxyBrowserCompat";
+import { describe, expect, it, vi } from "vitest";
+import { getApiKeyByKey } from "./apiKeyDb";
+import { registerProxyBrowserCompatRoutes, sessionObjectKey } from "./proxyBrowserCompat";
+
+vi.mock("./apiKeyDb", () => ({ getApiKeyByKey: vi.fn() }));
+vi.mock("./megaStorage", () => ({
+  getMegaS3Client: () => ({ send: vi.fn().mockRejectedValue(Object.assign(new Error("missing"), { name: "NoSuchKey" })) }),
+  getMegaS3Bucket: () => "test-bucket",
+}));
 
 type Handler = (req: any, res: any) => Promise<void>;
 
@@ -33,5 +40,27 @@ describe("Proxy-Browser compatibility routes", () => {
     await handler({ method: "GET", headers: {}, query: {} }, response);
     expect(response.statusCode).toBe(401);
     expect(response.body).toMatchObject({ error: "Missing API key" });
+  });
+
+  it("derives a stable session object path from the API-key record ID", () => {
+    expect(sessionObjectKey(42)).toBe("proxy-browser/sessions/api-key-42.json");
+    expect(sessionObjectKey(42)).toBe(sessionObjectKey(42));
+    expect(sessionObjectKey(42)).not.toContain("cpx_");
+  });
+
+  it("keeps the session route API-key-only", () => {
+    const handler = registeredRoutes().get("/api/session");
+    expect(handler).toBeTypeOf("function");
+  });
+
+  it("uses the authenticated API-key record when GET omits id", async () => {
+    vi.mocked(getApiKeyByKey).mockResolvedValue({ id: 42, key: "cpx_test_key", active: 1 } as any);
+    const handler = registeredRoutes().get("/api/session")!;
+    const response = responseLike();
+    response.type = () => response;
+    response.send = (body: unknown) => { response.body = body; return response; };
+    await handler({ method: "GET", headers: { "x-api-key": "cpx_test_key" }, query: {} }, response);
+    expect(response.statusCode).toBe(404);
+    expect(response.body).toMatchObject({ error: "Session not found" });
   });
 });

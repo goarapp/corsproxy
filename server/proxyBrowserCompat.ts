@@ -4,26 +4,31 @@ import { getApiKeyByKey } from "./apiKeyDb";
 import { resolvePublicHttpDestination } from "./transportPolicy";
 import { getMegaS3Client, getMegaS3Bucket } from "./megaStorage";
 
-const SESSION_KEY = /^[A-Za-z0-9_-]{12,128}$/;
 const DOH_TYPES = new Set(["A", "AAAA", "TXT", "CNAME", "MX", "NS", "HTTPS"]);
 
-async function requireApiKey(req: Request, res: Response): Promise<boolean> {
+type ApiKeyRecord = NonNullable<Awaited<ReturnType<typeof getApiKeyByKey>>>;
+
+async function authenticateApiKey(req: Request, res: Response): Promise<ApiKeyRecord | null> {
   const apiKey = (req.headers["x-api-key"] as string) || (req.query.apikey as string);
   if (!apiKey) {
     res.status(401).json({ error: "Missing API key", message: "Provide x-api-key or ?apikey=." });
-    return false;
+    return null;
   }
   try {
     const key = await getApiKeyByKey(apiKey);
     if (!key || key.active !== 1) {
       res.status(403).json({ error: "Invalid or inactive API key" });
-      return false;
+      return null;
     }
-    return true;
+    return key;
   } catch {
     res.status(503).json({ error: "API key validation unavailable" });
-    return false;
+    return null;
   }
+}
+
+async function requireApiKey(req: Request, res: Response): Promise<boolean> {
+  return Boolean(await authenticateApiKey(req, res));
 }
 
 function sendCors(res: Response): void {
@@ -33,8 +38,8 @@ function sendCors(res: Response): void {
   res.setHeader("Cache-Control", "no-store");
 }
 
-function sessionObjectKey(id: string): string {
-  return `proxy-browser/sessions/${id}.json`;
+export function sessionObjectKey(apiKeyId: number): string {
+  return `proxy-browser/sessions/api-key-${apiKeyId}.json`;
 }
 
 async function readObjectBody(body: unknown): Promise<Buffer> {
@@ -50,7 +55,8 @@ async function readObjectBody(body: unknown): Promise<Buffer> {
 async function sessionHandler(req: Request, res: Response): Promise<void> {
   sendCors(res);
   if (req.method === "OPTIONS") { res.status(204).end(); return; }
-  if (!(await requireApiKey(req, res))) return;
+  const apiKey = await authenticateApiKey(req, res);
+  if (!apiKey) return;
 
   if (req.query.health === "1") {
     const configured = Boolean(process.env.MEGA_S3_ENDPOINT && process.env.MEGA_S3_ACCESS_KEY && process.env.MEGA_S3_SECRET_KEY);
@@ -58,9 +64,7 @@ async function sessionHandler(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const id = String(req.query.id || "").trim();
-  if (!SESSION_KEY.test(id)) { res.status(400).json({ error: "Invalid session id" }); return; }
-  const key = sessionObjectKey(id);
+  const key = sessionObjectKey(apiKey.id);
   try {
     if (req.method === "PUT") {
       const body = Buffer.isBuffer(req.body) ? req.body : Buffer.from(JSON.stringify(req.body ?? {}));

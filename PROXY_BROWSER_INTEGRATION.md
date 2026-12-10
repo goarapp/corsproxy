@@ -8,14 +8,14 @@ The subtree preserves the upstream PWA entrypoint, static assets, Scramjet and t
 
 The only upstream runtime edits are the two seams needed for the combined deployment:
 
-- `proxy-browser/js/modules/s3-sessions.js` creates one API key per browser tab/session through the existing unauthenticated key generator, retains it in `sessionStorage` across reloads, and sends it as `x-api-key` to the corsproxy session adapter.
+- `proxy-browser/js/modules/s3-sessions.js` creates one API key per browser tab/session through the existing unauthenticated key generator, retains it in `sessionStorage` across reloads, and uses that key as the sole browser-session credential.
 - `proxy-browser/js/core/config-and-dom.js` and the worker transport prepend the same-origin `/wisp/` endpoint, with the browser-session API key in the WebSocket query string. The upstream Wisp candidates remain as fallbacks when key generation is unavailable.
 
 ## Mounted PWA
 
 The full PWA is served at `/proxy-browser/` in development and production. Relative assets continue to resolve inside that directory. The upstream service worker registers `./sw.js` with the directory scope, so its Scramjet scope is `/proxy-browser/` rather than the corsproxy application root. The project route manifest includes `/proxy-browser/`, and the main corsproxy navigation links directly to it.
 
-Opening `/proxy-browser/` creates a fresh browser-session API key. Reloads in the same tab retain that key; a new tab or browser context creates a different key. An explicit `?apikey=YOUR_API_KEY` can restore a saved browser session, and private S3 resume links include the API key together with the encrypted session ID and client key. The same key authenticates the browser’s Wisp, HTTP compatibility, DoH, proxy-check, and MEGA session calls.
+Opening `/proxy-browser/` without a key creates a fresh browser-session API key. Reloads in the same tab retain that key; a new tab or browser context creates a different key. Supplying only `?apikey=YOUR_API_KEY` restores the browser session identified by that key. The same key authenticates the browser’s Wisp, HTTP compatibility, DoH, proxy-check, and MEGA session calls.
 
 ## Authenticated compatibility APIs
 
@@ -24,7 +24,7 @@ The combined Express server supplies the upstream API concepts through corsproxy
 - `/api/fetch` remains the authenticated Proxy-Browser-compatible HTTP relay. It uses the existing public-unicast destination resolver, allows ports 1 through 65535, preserves upstream status and headers, streams the body, and archives request/response data through private MySQL and MEGA S3 telemetry.
 - `/api/proxy-check` performs an authenticated public-destination health probe.
 - `/api/doh` performs an authenticated DNS-over-HTTPS lookup through Cloudflare or Google DoH.
-- `/api/session` provides an authenticated encrypted-session object adapter backed by the existing MEGA S3 bucket. Session payloads remain client-side encrypted before storage, and the adapter rejects oversized or malformed session identifiers.
+- `/api/session` provides an authenticated encrypted-session object adapter backed by the existing MEGA S3 bucket. The authenticated API-key record identifies the session object; no session ID or client encryption key is accepted or required. Session payloads remain client-side encrypted with the API key before storage.
 
 All compatibility APIs accept `x-api-key` or `?apikey=`. They retain the same internal-target blocking policy as the other corsproxy transports. The upstream `proxy-browser/api/` files remain in the subtree as source and attribution material; the self-hosted Express adapters are the runtime path so API-key enforcement, storage configuration, and deployment behavior stay consistent with corsproxy.
 
@@ -60,8 +60,8 @@ Rotation is opt-in. The imported browser now defaults to Wisp or a user-selected
 
 The mounted `/proxy-browser/` route is a full-page PWA. The browser exposes an explicit fullscreen control and requests fullscreen only from that user gesture. The homepage iframe grants fullscreen permission with `allowFullScreen`.
 
-The browser no longer accepts endpoint, bucket, access-key, or secret-key overrides. Session snapshots remain AES-256-GCM encrypted in the browser, while `/api/session` uses the authenticated corsproxy MEGA S3 adapter. A fresh browser-session API key is retained only for that tab/session, can be supplied through `?apikey=`, and is included in private resume links without exposing the key in the status display. MEGA credentials remain server-side.
+The browser no longer accepts endpoint, bucket, access-key, or secret-key overrides. Session snapshots remain AES-256-GCM encrypted in the browser using the API key as the only passphrase, while `/api/session` uses the authenticated corsproxy MEGA S3 adapter. A fresh browser-session API key is retained only for that tab/session and can be supplied through `?apikey=` to resume it. MEGA credentials remain server-side.
 
 The maintained Goar feed remains preferred, with ProxyScrape JSON as fallback. The browser stores and displays source, accepted nodes, filtered nodes, last update, and the next three-hour refresh time. Public free-proxy rotation remains opt-in and disabled by default.
 
-The corsproxy contract is published at `/openapi.json` and is linked from the browser side menu. It documents HTTP proxying, reverse proxy compatibility, proxy checks, DoH, encrypted sessions, the Wisp WebSocket upgrade, and the raw TCP handshake note.
+The corsproxy contract is published at `/openapi.json` and is linked from the browser side menu. It documents HTTP proxying, reverse proxy compatibility, proxy checks, DoH, API-key-only encrypted sessions, the Wisp WebSocket upgrade, and the raw TCP handshake note.

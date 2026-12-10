@@ -309,18 +309,10 @@
     },
     "/api/session": {
       "get": {
-        "summary": "Read an encrypted browser session from the corsproxy MEGA vault",
+        "summary": "Read the encrypted browser session identified by the API key from the corsproxy MEGA vault",
         "parameters": [
           {
             "$ref": "#/components/parameters/ApiKeyQuery"
-          },
-          {
-            "name": "id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -336,21 +328,14 @@
           "503": {
             "description": "Vault unavailable"
           }
-        }
+        },
+        "description": "The API key alone identifies and authenticates the browser session. No session ID or separate client encryption key is required."
       },
       "put": {
-        "summary": "Store an encrypted browser session in the corsproxy MEGA vault",
+        "summary": "Store the encrypted browser session identified by the API key in the corsproxy MEGA vault",
         "parameters": [
           {
             "$ref": "#/components/parameters/ApiKeyQuery"
-          },
-          {
-            "name": "id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -376,7 +361,8 @@
           "503": {
             "description": "Vault unavailable"
           }
-        }
+        },
+        "description": "The API key alone identifies and authenticates the browser session. No session ID or separate client encryption key is required."
       }
     },
     "/wisp/": {

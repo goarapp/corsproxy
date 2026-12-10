@@ -70,10 +70,10 @@ async function init(){
   PB.CapacitorBridge.init();
   if(PB.AndroidBridge) PB.AndroidBridge.init();
   if(PB.Fingerprint) PB.Fingerprint.init();
-    PB.WispAuto.selectFastest().catch(()=>{});
-  if(PB.WispAuto.startPeriodicFailover) PB.WispAuto.startPeriodicFailover();
   PB.AutoArchive.init();
   if(PB.S3Sessions) await PB.S3Sessions.init();
+  PB.WispAuto.selectFastest().catch(()=>{});
+  if(PB.WispAuto.startPeriodicFailover) PB.WispAuto.startPeriodicFailover();
   PB.ScramjetSW.init().catch(()=>{});
   PB.Sync.init();
   PB.Palette.initUI();

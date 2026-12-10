@@ -1,6 +1,6 @@
 "use strict";
 
-/* ===================== MODULE: PB.S3Sessions (corsproxy MEGA-backed encrypted sessions) ===================== */
+/* ===================== MODULE: PB.S3Sessions (corsproxy MEGA-backed API-key sessions) ===================== */
 PB.register('S3Sessions', {
   vercelVaultReady: false,
   vercelVaultChecked: false,
@@ -52,32 +52,6 @@ PB.register('S3Sessions', {
     return this.apiKeyPromise;
   },
 
-  getSessionIdentity(){
-    let id = '';
-    let secret = '';
-    try{
-      id = sessionStorage.getItem('pb.s3.session_id') || '';
-      secret = sessionStorage.getItem('pb.s3.session_secret') || '';
-    }catch(_){ }
-    if(!id || id.length < 20){
-      id = PB.Crypto.randomToken(18); // 144-bit unguessable Session ID
-      try{ sessionStorage.setItem('pb.s3.session_id', id); }catch(_){ }
-    }
-    if(!secret || secret.length < 24){
-      secret = PB.Crypto.randomToken(24); // 192-bit client-side AES-256-GCM key
-      try{ sessionStorage.setItem('pb.s3.session_secret', secret); }catch(_){ }
-    }
-    return { id, secret };
-  },
-
-  setSessionIdentity(id, secret){
-    try{
-      if(id) sessionStorage.setItem('pb.s3.session_id', String(id).trim());
-      if(secret) sessionStorage.setItem('pb.s3.session_secret', String(secret).trim());
-    }catch(_){ }
-    this.updateStatusUI();
-  },
-
   getConfig(){
     return { prefix: 'proxy-browser/sessions', autoSync: true };
   },
@@ -98,29 +72,18 @@ PB.register('S3Sessions', {
   },
 
   saveConfig(){
-    // Deliberately a no-op: storage credentials belong to the corsproxy server.
+    // Storage credentials belong to the corsproxy server. The API key is the only browser credential.
     this.updateStatusUI();
   },
 
-  async _hmac(keyBytes, msg){
-    const rawKey = keyBytes instanceof Uint8Array ? keyBytes : new TextEncoder().encode(keyBytes);
-    const k = await crypto.subtle.importKey('raw', rawKey, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-    return new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(msg)));
-  },
-
-  async _sha256Hex(strOrBytes){
-    const data = strOrBytes instanceof Uint8Array ? strOrBytes : new TextEncoder().encode(String(strOrBytes));
-    const buf = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
-    return Array.from(buf, b => b.toString(16).padStart(2, '0')).join('');
-  },
-
-  async _signedS3Fetch(method, _objectKey, bodyStr = '', sessionId = ''){
+  async _signedS3Fetch(method, bodyStr = ''){
     await this.detectVercelVault();
-    if(!this.vercelVaultReady) throw new Error('corsproxy MEGA session vault is unavailable. Check the API key and server storage configuration.');
-    return fetch(`/api/session?id=${encodeURIComponent(sessionId)}`, {
+    if(!this.vercelVaultReady) throw new Error('corsproxy session sync is unavailable.');
+    return fetch('/api/session', {
       method,
       headers: { ...this.getApiHeaders(), ...(bodyStr ? { 'Content-Type': 'application/json' } : {}) },
-      body: method === 'PUT' ? bodyStr : undefined
+      body: method === 'PUT' ? bodyStr : undefined,
+      cache: 'no-store'
     });
   },
 
@@ -140,29 +103,29 @@ PB.register('S3Sessions', {
   },
 
   async saveToS3(){
-    const { id, secret } = this.getSessionIdentity();
-    const objectKey = `proxy-browser/sessions/${id}.json`;
+    const apiKey = await this.ensureApiKey();
     const payload = JSON.stringify(this.buildFullSessionState());
-    const encrypted = await PB.Crypto.encryptString(payload, secret);
-    const body = JSON.stringify({ id, v: 1, encrypted });
-    const res = await this._signedS3Fetch('PUT', objectKey, body, id);
-    if(!res.ok) throw new Error(`S3 PUT failed: HTTP ${res.status}`);
-    this.updateStatusUI(`Saved encrypted session (${id.slice(0,8)}…) at ${new Date().toLocaleTimeString()}`);
-    return { id, secret, objectKey };
+    const encrypted = await PB.Crypto.encryptString(payload, apiKey);
+    const res = await this._signedS3Fetch('PUT', JSON.stringify({ v: 1, encrypted }));
+    if(!res.ok) throw new Error(`Session sync failed: HTTP ${res.status}`);
+    this.updateStatusUI(`Browser session synced at ${new Date().toLocaleTimeString()}`);
+    return { synced: true };
   },
 
-  async resumeFromS3(targetId, targetSecret){
-    const id = String(targetId || '').trim();
-    const secret = String(targetSecret || '').trim();
-    if(!id || !secret) throw new Error('Both Session ID and Session Key are required to resume.');
-    const objectKey = `proxy-browser/sessions/${id}.json`;
-    const res = await this._signedS3Fetch('GET', objectKey, '', id);
-    if(!res.ok) throw new Error(`S3 GET failed: HTTP ${res.status}`);
+  async resumeFromS3(apiKey){
+    const key = String(apiKey || this.getApiKey()).trim();
+    if(key && key !== this.getApiKey()) this.setApiKey(key);
+    if(!this.getApiKey()) throw new Error('An API key is required to resume a browser session.');
+    const res = await this._signedS3Fetch('GET');
+    if(res.status === 404) {
+      this.updateStatusUI('New browser session • ready to sync');
+      return null;
+    }
+    if(!res.ok) throw new Error(`Session restore failed: HTTP ${res.status}`);
     const wrapper = await res.json();
-    const plainJson = await PB.Crypto.decryptString(wrapper.encrypted, secret);
+    const plainJson = await PB.Crypto.decryptString(wrapper.encrypted, this.getApiKey());
     const data = JSON.parse(plainJson);
 
-    this.setSessionIdentity(id, secret);
     if(Array.isArray(data.cookies)){
       state.cookieJar = data.cookies;
       persistCookieJar();
@@ -183,40 +146,34 @@ PB.register('S3Sessions', {
     if(Array.isArray(data.tabs) && data.tabs.length){
       data.tabs.forEach(t => { if(t && t.url && t.url !== 'about:blank') newTab(t.url); });
     }
-    this.updateStatusUI(`Resumed encrypted session ${id.slice(0,8)}…`);
+    this.updateStatusUI(`Browser session restored at ${new Date().toLocaleTimeString()}`);
     return data;
   },
 
   updateStatusUI(msg){
     const el = document.getElementById('s3-status-sub');
-    const { id } = this.getSessionIdentity();
-    const keyInput = document.getElementById('s3-api-key');
-    const apiKey = this.getApiKey();
-    if(keyInput && apiKey && !keyInput.value) keyInput.value = apiKey;
     if(!el) return;
-    const modeLabel = this.vercelVaultReady ? 'corsproxy MEGA session vault' : 'corsproxy MEGA vault unavailable';
-    const identityLabel = apiKey ? 'shared corsproxy API key' : 'API key required';
-    el.textContent = msg || `${modeLabel} • ${identityLabel} • Isolated ID: ${id.slice(0, 12)}… (AES-256-GCM)`;
+    el.textContent = msg || (this.vercelVaultReady
+      ? 'Browser session sync is ready • API key is the only resume credential'
+      : 'Browser session is local until sync is configured');
   },
 
   async init(){
-    this.getSessionIdentity();
     try{
       await this.ensureApiKey();
       await this.detectVercelVault();
     }catch(err){
       this.vercelVaultReady = false;
-      this.updateStatusUI(`Browser session API key unavailable: ${String(err && err.message || err)}`);
+      this.updateStatusUI(`Browser session could not start: ${String(err && err.message || err)}`);
       return;
     }
     try{
-      const q = new URLSearchParams(location.search);
-      const sId = q.get('session');
-      const sKey = q.get('key');
-      if(sId && sKey) this.resumeFromS3(sId, sKey).catch(()=>{});
-    }catch(_){}
+      await this.resumeFromS3();
+    }catch(err){
+      this.updateStatusUI(`New browser session • restore unavailable`);
+    }
     window.addEventListener('pagehide', () => {
-      if(this.vercelVaultReady) this.saveToS3().catch(()=>{});
+      if(this.vercelVaultReady) this.saveToS3().catch(() => {});
     });
     this.updateStatusUI();
   }

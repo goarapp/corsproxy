@@ -165,38 +165,6 @@ if(syncShareBtn) syncShareBtn.onclick = () => PB.Sync.shareSyncSnapshot();
 const exportZipBtn = document.getElementById('export-all-sessions-zip-btn');
 if(exportZipBtn) exportZipBtn.onclick = () => PB.AutoArchive.exportAllSessionsZip();
 
-(function bindS3SessionUI(){
-  if(!window.PB || !PB.S3Sessions) return;
-  const idEl = document.getElementById('s3-session-id');
-  const secEl = document.getElementById('s3-session-secret');
-  const apiKeyEl = document.getElementById('s3-api-key');
-  const ident = PB.S3Sessions.getSessionIdentity();
-  if(idEl) idEl.value = ident.id;
-  if(secEl) secEl.value = ident.secret;
-  if(apiKeyEl) apiKeyEl.value = PB.S3Sessions.getApiKey ? PB.S3Sessions.getApiKey() : '';
-  const saveBtn = document.getElementById('s3-save-btn');
-  if(saveBtn) saveBtn.onclick = async () => {
-    try{ await PB.S3Sessions.saveToS3(); }
-    catch(err){ showError('Session Save Failed', String(err && err.message || err)); }
-  };
-  const resBtn = document.getElementById('s3-resume-btn');
-  if(resBtn) resBtn.onclick = async () => {
-    try{
-      if(apiKeyEl && PB.S3Sessions.setApiKey) PB.S3Sessions.setApiKey(apiKeyEl.value);
-      await PB.S3Sessions.resumeFromS3(idEl ? idEl.value : '', secEl ? secEl.value : '');
-    }
-    catch(err){ showError('Session Resume Failed', String(err && err.message || err)); }
-  };
-  const cpBtn = document.getElementById('s3-copy-link-btn');
-  if(cpBtn) cpBtn.onclick = () => {
-    const cur = PB.S3Sessions.getSessionIdentity();
-    const apiKey = PB.S3Sessions.getApiKey ? PB.S3Sessions.getApiKey() : '';
-    const u = `${location.origin}${location.pathname}?session=${encodeURIComponent(cur.id)}&key=${encodeURIComponent(cur.secret)}${apiKey ? '&apikey=' + encodeURIComponent(apiKey) : ''}`;
-    navigator.clipboard && navigator.clipboard.writeText(u);
-    showError('Resume Link Copied', 'Keep this link private—anyone with both the ID and Key can decrypt and resume your session.');
-  };
-})();
-
 bindSwitch('#set-adblock',on=>{state.settings.adblock=on;store.set('s.adblock',on);});
 bindSwitch('#set-dnt',on=>{state.settings.dnt=on;store.set('s.dnt',on);});
 bindSwitch('#set-cookies',on=>{state.settings.cookies=on;store.set('s.cookies',on);});

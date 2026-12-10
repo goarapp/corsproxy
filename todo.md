@@ -11,3 +11,4 @@
 - [x] Replace browser-side manual S3 configuration with the authenticated corsproxy MEGA session adapter
 - [x] Display maintained proxy feed source, quality counts, last update, and next three-hour refresh
 - [x] Publish OpenAPI 3.1 documentation and link it from the browser side menu
+- [x] Make browser session access API-key-only with automatic creation, restore, and transparent MEGA sync
