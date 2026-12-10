@@ -6,14 +6,19 @@ PB.register('S3Sessions', {
   vercelVaultChecked: false,
   apiKeyPromise: null,
 
+  apiKeyStorageKey(){
+    try { return `pb.corsproxy.session_api_key.${sessionStorage.getItem('pb.profile.active') || 'default'}`; }
+    catch(_) { return 'pb.corsproxy.session_api_key.default'; }
+  },
+
   getApiKey(){
     try{
       const queryKey = new URLSearchParams(location.search).get('apikey');
       if(queryKey && /^cpx_[A-Za-z0-9_-]{20,}$/.test(queryKey.trim())){
-        sessionStorage.setItem('pb.corsproxy.session_api_key', queryKey.trim());
+        sessionStorage.setItem(this.apiKeyStorageKey(), queryKey.trim());
       }
     }catch(_){ }
-    try{return String(sessionStorage.getItem('pb.corsproxy.session_api_key') || '').trim();}catch(_){return '';}
+    try{return String(sessionStorage.getItem(this.apiKeyStorageKey()) || '').trim();}catch(_){return '';}
   },
 
   getApiHeaders(){
@@ -24,7 +29,7 @@ PB.register('S3Sessions', {
   setApiKey(value){
     const key = String(value || '').trim();
     if(!/^cpx_[A-Za-z0-9_-]{20,}$/.test(key)) throw new Error('Enter a valid corsproxy browser-session API key.');
-    sessionStorage.setItem('pb.corsproxy.session_api_key', key);
+    sessionStorage.setItem(this.apiKeyStorageKey(), key);
     this.vercelVaultChecked = false;
     this.vercelVaultReady = false;
     this.updateStatusUI();
@@ -46,7 +51,7 @@ PB.register('S3Sessions', {
       const value = result && result.json !== undefined ? result.json : result;
       const key = String((value && value.key) || value || '').trim();
       if(!res.ok || !/^cpx_[A-Za-z0-9_-]{20,}$/.test(key)) throw new Error('Unable to create a browser session API key.');
-      sessionStorage.setItem('pb.corsproxy.session_api_key', key);
+      sessionStorage.setItem(this.apiKeyStorageKey(), key);
       return key;
     })().finally(() => { this.apiKeyPromise = null; });
     return this.apiKeyPromise;
@@ -152,6 +157,9 @@ PB.register('S3Sessions', {
 
   updateStatusUI(msg){
     const el = document.getElementById('s3-status-sub');
+    const devKey = document.getElementById('developer-api-key');
+    const devSection = document.getElementById('developer-tools-section');
+    if(devKey && devSection && devSection.style.display !== 'none') devKey.value = this.getApiKey();
     if(!el) return;
     el.textContent = msg || (this.vercelVaultReady
       ? 'Browser session sync is ready • API key is the only resume credential'

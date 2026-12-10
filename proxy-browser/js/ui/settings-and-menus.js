@@ -26,11 +26,47 @@ function openMenu(){
   if($('#desktop-check'))$('#desktop-check').textContent=state.settings.desktop?'ON':'';
 }
 function closeMenu(){DOM.menuSheet.classList.remove('on');}
+const developerToolsKey = () => `pb.devtools.${sessionStorage.getItem('pb.profile.active') || 'default'}`;
+function setDeveloperToolsVisible(visible){
+  const section = document.getElementById('developer-tools-section');
+  if(section) section.style.display = visible ? '' : 'none';
+  const keyInput = document.getElementById('developer-api-key');
+  if(keyInput && window.PB && PB.S3Sessions) keyInput.value = visible ? PB.S3Sessions.getApiKey() : '';
+}
+function bindDeveloperUnlock(){
+  const row = document.getElementById('browser-version-row');
+  if(!row) return;
+  let taps = 0, timer = null;
+  const reveal = () => {
+    taps = 0;
+    clearTimeout(timer);
+    try{ sessionStorage.setItem(developerToolsKey(), '1'); }catch(_){ }
+    setDeveloperToolsVisible(true);
+    const hint = document.getElementById('developer-tap-hint');
+    if(hint) hint.textContent = 'Developer tools enabled';
+  };
+  row.addEventListener('click', () => {
+    taps += 1;
+    clearTimeout(timer);
+    timer = setTimeout(() => { taps = 0; }, 1800);
+    if(taps >= 5) reveal();
+  });
+  row.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') row.click(); });
+  try{
+    const unlocked = sessionStorage.getItem(developerToolsKey()) === '1';
+    setDeveloperToolsVisible(unlocked);
+    if(unlocked){ const hint = document.getElementById('developer-tap-hint'); if(hint) hint.textContent = 'Developer tools enabled'; }
+  }catch(_){ }
+}
+bindDeveloperUnlock();
 async function handleMenuAction(action){
   closeMenu();
   const tab=getActiveTab();
   switch(action){
     case 'new-tab':newTab();break;
+    case 'new-profile':
+      if(PB.Profile) await PB.Profile.newProfile();
+      break;
     case 'incognito':
       state.incognito=!state.incognito;
       applyTheme();
@@ -48,6 +84,16 @@ async function handleMenuAction(action){
     case 'cookies':openCookies();break;
     case 'share':doShare();break;
     case 'find':toggleFind(true);break;
+    case 'reload':
+      if(tab && tab.url !== 'about:blank') tab.navigate(tab.url, 'GET', null, false);
+      break;
+    case 'copy-url':
+      if(tab && tab.url !== 'about:blank' && navigator.clipboard) navigator.clipboard.writeText(tab.url).then(() => showError('Copied', 'Page URL copied.')).catch(() => {});
+      break;
+    case 'duplicate-tab':
+      if(tab && tab.url !== 'about:blank') newTab(tab.url);
+      else newTab();
+      break;
     case 'print-page':
       if(tab && tab.webView) tab.webView.printCurrentPage();
       break;
@@ -120,12 +166,7 @@ function hydrateSettings(){
   setSwitch('#set-block-popups',!!s.blockPopups);
   setSwitch('#set-disable-ctx',!!s.disableContextMenu);
   setSwitch('#set-sync-mode', PB.Sync.enabled);
-  if(window.PB && PB.AutoArchive){
-    const gc = PB.AutoArchive.getGitConfig();
-    setSwitch('#set-git-autosync', gc.enabled);
-    if($('#git-repo-input')) $('#git-repo-input').value = gc.repo;
-    if($('#git-folder-input')) $('#git-folder-input').value = gc.folder;
-    if($('#git-token-input')) $('#git-token-input').value = gc.token;
+  if(window.PB && PB.AutoArchive && typeof PB.AutoArchive.updateStatusUI === 'function'){
     PB.AutoArchive.updateStatusUI();
   }
   setSwitch('#set-adblock',s.adblock);

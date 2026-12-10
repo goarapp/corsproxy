@@ -3084,12 +3084,8 @@ iframe[src*="adservice"], iframe[src*="amazon-adsystem"] { display: none !import
 
 
 
-const KB_INJECT = (() => {
-  const endTag = String.fromCharCode(60, 47, 115, 99, 114, 105, 112, 116, 62);
-  const scriptTag = '<script>';
-  return scriptTag + 'try{\n' + kbCode.replace(new RegExp(endTag, 'gi'), endTag) +
-    '}catch(e){}\n' + endTag;
-})();
+// Keyboard injection was removed; keep the optional payload empty for legacy callers.
+const KB_INJECT = '';
 
 function extractEffectiveBaseHref(htmlStr,baseUrl){
   let effectiveBaseHref=baseUrl;

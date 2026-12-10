@@ -152,6 +152,7 @@
 <div id="menu-sheet" class="overlay">
   <div id="menu-content">
     <button class="menu-item" data-action="new-tab"><span class="icon"><svg><use href="#i-plus"/></svg></span>New tab</button>
+    <button class="menu-item" data-action="new-profile"><span class="icon"><svg><use href="#i-shield"/></svg></span>New profile &amp; session<span class="badge-right">Fresh</span></button>
     <button class="menu-item" data-action="incognito"><span class="icon"><svg><use href="#i-shield"/></svg></span>New Incognito tab<span class="badge-right" id="incog-check"></span></button>
     <div class="menu-divider"></div>
     <button class="menu-item" data-action="history"><span class="icon"><svg><use href="#i-clock"/></svg></span>History</button>
@@ -170,6 +171,9 @@
       </div>
     </div>
     <button class="menu-item" data-action="find"><span class="icon"><svg><use href="#i-search"/></svg></span>Find in page…</button>
+    <button class="menu-item" data-action="reload"><span class="icon"><svg><use href="#i-reload"/></svg></span>Reload</button>
+    <button class="menu-item" data-action="copy-url"><span class="icon"><svg><use href="#i-share"/></svg></span>Copy page URL</button>
+    <button class="menu-item" data-action="duplicate-tab"><span class="icon"><svg><use href="#i-tabs"/></svg></span>Duplicate tab</button>
     <button class="menu-item" data-action="desktop"><span class="icon"><svg><use href="#i-desktop"/></svg></span>Desktop site<span class="badge-right" id="desktop-check"></span></button>
     <button class="menu-item" data-action="print-page"><span class="icon"><svg><use href="#i-share"/></svg></span>Print page</button>
     <button class="menu-item" data-action="search-selection"><span class="icon"><svg><use href="#i-search"/></svg></span>Search selected text</button>
@@ -356,8 +360,8 @@
         </div>
       </div>
     </div>
-<div class="section">
-      <h3>Data</h3>
+<div class="section" id="developer-tools-section" style="display:none">
+      <h3>Data &amp; developer tools</h3>
       <div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <div class="label">
@@ -380,6 +384,7 @@
             <button class="btn btn-sm" id="export-all-sessions-zip-btn" type="button">Export All (ZIP)</button>
           </div>
           <div style="font-size:11px;color:var(--text-2);line-height:1.45">Your API key identifies this browser session. Open this browser with <code>?apikey=…</code> to resume it; no session ID, client encryption key, or separate resume secret is required.</div>
+          <div class="row" style="margin-top:4px"><div class="label"><div class="label-title">Development session API key</div><div class="label-sub">Keep this secret; it resumes this profile on another browser.</div></div><input id="developer-api-key" type="password" readonly style="max-width:260px"></div>
         </div>
         <div id="saved-sessions-list" style="display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto;padding-top:4px"></div>
       </div>
@@ -393,7 +398,7 @@
     </div>
     <div class="section">
       <h3>About</h3>
-      <div class="row"><div class="label"><div class="label-title">Proxy Browser</div><div class="label-sub">Version 16.0</div></div></div>
+      <div class="row" id="browser-version-row" role="button" tabindex="0"><div class="label"><div class="label-title">Proxy Browser</div><div class="label-sub">Version 16.1</div></div><div class="badge-right" id="developer-tap-hint"></div></div>
     </div>
   </div>
 </div>
@@ -729,6 +734,7 @@
   <script src="./js/core/pb-registry.js"></script>
   <script src="./js/modules/crypto.js"></script>
   <script src="./js/modules/fingerprint.js"></script>
+  <script src="./js/modules/profile-manager.js"></script>
   <script src="./js/modules/virtual-auth.js"></script>
   <script src="./js/modules/gecko-components.js"></script>
   <script src="./js/modules/webgpu.js"></script>

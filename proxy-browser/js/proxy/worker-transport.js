@@ -1069,7 +1069,8 @@ function getWispList(){
   const custom=(state.settings.customWisp||'').trim();
   const base=ENGINE.wispUrls.slice();
   try{
-    const key = window.PB && PB.S3Sessions && PB.S3Sessions.getApiKey ? PB.S3Sessions.getApiKey() : sessionStorage.getItem('pb.corsproxy.session_api_key');
+      const profile = sessionStorage.getItem('pb.profile.active') || 'default';
+      const key = window.PB && PB.S3Sessions && PB.S3Sessions.getApiKey ? PB.S3Sessions.getApiKey() : sessionStorage.getItem(`pb.corsproxy.session_api_key.${profile}`);
     if(key && /^cpx_[A-Za-z0-9_-]{20,}$/.test(String(key)) && /^https?:$/i.test(location.protocol)){
       const u = new URL('/wisp/', location.href);
       u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';

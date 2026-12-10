@@ -44,6 +44,7 @@ async function init(){
     window.visualViewport.addEventListener('resize', syncVv);
   }
 
+  if(PB.Profile) PB.Profile.applyPending();
   FreshSessionCacheEngine.runOnFreshSessionBoot();
   seedBuiltinSocks5Proxies();
   applyTheme();

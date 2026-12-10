@@ -103,7 +103,7 @@ const GEO_LOCATION_PROFILES = [
 const corsproxyWisp = (() => {
   try {
     const queryKey = new URLSearchParams(location.search).get('apikey');
-    const stored = sessionStorage.getItem('pb.corsproxy.session_api_key') || '';
+    const stored = sessionStorage.getItem(`pb.corsproxy.session_api_key.${sessionStorage.getItem('pb.profile.active') || 'default'}`) || '';
     const key = String(queryKey || stored).trim();
     if(!key || !/^https?:$/i.test(location.protocol)) return null;
     const u = new URL('/wisp/', location.href);
@@ -218,13 +218,25 @@ const COUNTRY_META = {
   UA:{name:"Ukraine",flag:"ua",city:"Kyiv",tz:"Europe/Kyiv",lat:50.4501,lon:30.5234,locale:"uk-UA"}
 };
 
+const PB_PROFILE_STORAGE_KEY = (() => {
+  try {
+    const params = new URLSearchParams(location.search);
+    const requested = String(params.get('profile') || '').trim();
+    const current = requested || sessionStorage.getItem('pb.profile.active') || 'default';
+    const safe = /^[a-z0-9_-]{1,48}$/i.test(current) ? current : 'default';
+    sessionStorage.setItem('pb.profile.active', safe);
+    return `pb.profile.${safe}.`;
+  } catch(_) { return 'pb.profile.default.'; }
+})();
+
 const $ = (s,r=document)=>r.querySelector(s);
 const $$ = (s,r=document)=>Array.from(r.querySelectorAll(s));
 const _storeMem = new Map();
 const store = window.store = {
-  get(k,def=null){try{if(_storeMem.has(k))return _storeMem.get(k);const v=localStorage.getItem(k);return v===null?def:JSON.parse(v);}catch(e){return _storeMem.has(k)?_storeMem.get(k):def;}},
-  set(k,v){_storeMem.set(k,v);try{localStorage.setItem(k,JSON.stringify(v));}catch(e){};if(WasmDB.ready)WasmDB.setKV(k,v);},
-  del(k){_storeMem.delete(k);try{localStorage.removeItem(k);}catch(e){};if(WasmDB.ready)WasmDB.delKV(k);}
+  key(k){ return `${PB_PROFILE_STORAGE_KEY}${k}`; },
+  get(k,def=null){try{const scoped=this.key(k);if(_storeMem.has(scoped))return _storeMem.get(scoped);const v=localStorage.getItem(scoped);return v===null?def:JSON.parse(v);}catch(e){const scoped=this.key(k);return _storeMem.has(scoped)?_storeMem.get(scoped):def;}},
+  set(k,v){const scoped=this.key(k);_storeMem.set(scoped,v);try{localStorage.setItem(scoped,JSON.stringify(v));}catch(e){};if(WasmDB.ready)WasmDB.setKV(scoped,v);},
+  del(k){const scoped=this.key(k);_storeMem.delete(scoped);try{localStorage.removeItem(scoped);}catch(e){};if(WasmDB.ready)WasmDB.delKV(scoped);}
 };
 
 function escapeHtml(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
