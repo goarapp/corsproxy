@@ -73,9 +73,32 @@ const ProxyImporter = {
     const btn = $('#pi-start-btn');
     btn.disabled = true;
     prog.style.width = '15%';
+    const testNode = (item) => new Promise((resolve) => {
+      const worker = state.proxyWorkerReady ? state.proxyWorker : null;
+      if(!worker){ resolve({ok:false,error:'libcurl worker is not ready'}); return; }
+      const id = 'custom-proxy-' + (state.proxyTestingId++);
+      const timer = setTimeout(() => {
+        state.proxyTestingCallbacks.delete(id);
+        resolve({ok:false,error:'health check timed out'});
+      }, 12000);
+      state.proxyTestingCallbacks.set(id, (result) => {
+        clearTimeout(timer);
+        resolve(result || {ok:false,error:'empty health result'});
+      });
+      worker.postMessage({
+        t:'test-proxy', id, proxy:item.url,
+        testUrl:'https://www.google.com/generate_204', timeout:10000
+      });
+    });
+    const accepted = [];
     for(let i = 0; i < parsed.length; i++){
       const item = parsed[i];
       prog.style.width = Math.round(((i + 1) / parsed.length) * 100) + '%';
+      const health = await testNode(item);
+      if(!health.ok){
+        log.textContent = `[${i+1}/${parsed.length}] Rejected ${item.host} · ${health.error || 'health check failed'}`;
+        continue;
+      }
       const geo = resolveCountryForHost(item.host);
       const meta = {
         cc: item.cc || geo.cc || 'US',
@@ -90,14 +113,15 @@ const ProxyImporter = {
         custom: true
       };
       state.proxyMeta.set(item.url, meta);
-      state.proxyResults.set(item.url, {ok: true, ping: 28});
+      state.proxyResults.set(item.url, {ok: true, ping: Number(health.ping) || 0, checkedAt: Date.now()});
       if(!state.proxyList.includes(item.url)) state.proxyList.unshift(item.url);
       state.customProxies = state.customProxies.filter(x => x.url !== item.url);
-      state.customProxies.unshift({url: item.url, host: item.host, ping: 28, meta});
-      log.textContent = `[${i+1}/${parsed.length}] Added location ${meta.country} · ${meta.city}`;
+      state.customProxies.unshift({url: item.url, host: item.host, ping: Number(health.ping) || 0, meta, checkedAt: Date.now()});
+      accepted.push(item);
+      log.textContent = `[${i+1}/${parsed.length}] Verified ${meta.country} · ${meta.city} · ${health.ping || 0}ms`;
     }
     store.set('s.customproxies', state.customProxies);
-    if(parsed[0]) setActiveProxy(parsed[0].url);
+    if(accepted[0]) setActiveProxy(accepted[0].url);
     else updateProxyDropdown();
     btn.disabled = false;
   }

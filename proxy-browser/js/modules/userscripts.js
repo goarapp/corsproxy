@@ -45,6 +45,22 @@ PB.register('UserScripts', {
     }catch(_){ return false; }
   },
 
+  originRulesForWebView(script){
+    const rules = (script && (script.matches || script.allowedOriginRules)) || ['*'];
+    return rules.map((rule) => {
+      const value = String(rule || '*').trim();
+      if(value === '*' || value === '<all_urls>') return '*';
+      const match = /^(\*|https?|file):\/\/([^/]+)(?:\/.*)?$/i.exec(value);
+      if(!match) return '^$';
+      const protocol = match[1] === '*' ? 'https?' : match[1].toLowerCase();
+      let host = match[2].toLowerCase();
+      const wildcardSubdomains = host.startsWith('*.');
+      if(wildcardSubdomains) host = host.slice(2);
+      host = host.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+      return '^' + protocol + ':\\/\\/' + (wildcardSubdomains ? '(?:[^./]+\\.)*' : '') + host + '(?::\\d+)?$';
+    });
+  },
+
   matchesUrl(script, url){
     if(!script || script.enabled === false) return false;
     const matches = script.matches && script.matches.length ? script.matches : (script.allowedOriginRules || ['*']);
@@ -172,8 +188,8 @@ PB.register('UserScripts', {
     return this.list.filter(s => (timing == null || s.injectionTime === timing) && this.matchesUrl(s, url));
   },
 
-  getDocumentStartScriptsForOrigin(origin){
-    return this.getScriptsForUrl(origin, 0);
+  getDocumentStartScriptsForUrl(url){
+    return this.getScriptsForUrl(url, 0);
   },
 
   syncTab(tab){
@@ -181,7 +197,11 @@ PB.register('UserScripts', {
     tab.webView.removeAllUserScripts();
     tab.webView.addUserScript({ source: this.buildGmShimSource(), injectionTime: 0, allowedOriginRules: ['*'] });
     const targetUrl = tab.url || '';
-    this.getScriptsForUrl(targetUrl, 1).forEach(s => tab.webView.addUserScript(s));
+    this.getScriptsForUrl(targetUrl, 1).forEach(s => tab.webView.addUserScript({
+      source: s.source,
+      injectionTime: 1,
+      allowedOriginRules: this.originRulesForWebView(s)
+    }));
   },
 
   syncAllTabs(){

@@ -25,6 +25,7 @@ PB.register('Sync', {
           else if(ev.key === 'h'){ state.history = JSON.parse(ev.newValue) || []; renderHistory(); }
           else if(ev.key === 'cj'){ state.cookieJar = JSON.parse(ev.newValue) || []; if(state.worker) state.worker.postMessage({t:'set-cookies', cookies:state.cookieJar}); renderCookies(); }
           else if(ev.key === 's.theme'){ state.settings.theme = JSON.parse(ev.newValue); applyTheme(); }
+          else if(ev.key === 's.activeproxy'){ state.activeProxy = JSON.parse(ev.newValue) || ''; updateProxyDropdown(); }
           else if(ev.key === 'pb.userscripts'){ PB.UserScripts.list = JSON.parse(ev.newValue) || []; PB.UserScripts.syncAllTabs(); }
         }catch(_){}
       });
@@ -51,13 +52,12 @@ PB.register('Sync', {
   } else if(state.worker){
     state.worker.postMessage({t:'set-cookies', cookies:state.cookieJar});
   }
-  if(window.PB && PB.Sync) PB.Sync.broadcast('cookies', state.cookieJar);
       renderCookies();
     }else if(msg.kind === 'theme' && msg.payload){
       state.settings.theme = msg.payload;
       applyTheme();
     }else if(msg.kind === 'activeProxy' && typeof msg.payload === 'string'){
-      if(typeof setActiveProxy === 'function') setActiveProxy(msg.payload);
+      if(typeof setActiveProxy === 'function') setActiveProxy(msg.payload, { remote: true });
     }else if(msg.kind === 'userscripts' && Array.isArray(msg.payload)){
       PB.UserScripts.list = msg.payload;
       PB.UserScripts.syncAllTabs();

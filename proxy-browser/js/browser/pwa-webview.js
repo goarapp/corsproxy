@@ -215,8 +215,10 @@
               console.log(e);
             }
 
-            // 2. Run UserScripts (AT_DOCUMENT_START then AT_DOCUMENT_END)
-            const allScripts = userScriptsAtStart.concat(userScriptsAtEnd);
+            // 2. Document-start scripts are inserted into the processed HTML head
+            // by nav-injector. Only run document-end scripts in this load hook so
+            // start scripts cannot execute twice and duplicate side effects.
+            const allScripts = userScriptsAtEnd;
             for (let i = 0; i < allScripts.length; i++) {
               const userScript = allScripts[i];
               let source = userScript.source;

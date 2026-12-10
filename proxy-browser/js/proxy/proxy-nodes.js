@@ -421,11 +421,12 @@ function updateProxyDropdown(){
 
 function selectFastestProxyNode(){}
 
-function setActiveProxy(url){
+function setActiveProxy(url, options = {}){
   state.customLocation=null;
   store.del('s.customlocation');
   state.activeProxy=url||(state.proxyList&&state.proxyList[0])||'';
   store.set('s.activeproxy',state.activeProxy);
+  if(!options.remote && window.PB && PB.Sync) PB.Sync.broadcast('activeProxy', state.activeProxy);
   updateProxyDropdown();
   const tab=getActiveTab();
   if(tab&&tab.url!=='about:blank')tab.navigate(tab.url,'GET',null,false);

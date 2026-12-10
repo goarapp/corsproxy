@@ -3289,8 +3289,7 @@ function processHead(headPart,baseUrl){
   }
   try{
     if(window.PB && PB.UserScripts){
-      const originStr = new URL(baseUrl).origin;
-      const startScripts = PB.UserScripts.getDocumentStartScriptsForOrigin(originStr);
+      const startScripts = PB.UserScripts.getDocumentStartScriptsForUrl(baseUrl);
       if(startScripts.length){
         const endS=String.fromCharCode(60,47,115,99,114,105,112,116,62);
         startScripts.forEach(s => { inject+='<script>try{'+s.source+'}catch(e){}'+endS; });
