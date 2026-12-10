@@ -103,8 +103,8 @@ const GEO_LOCATION_PROFILES = [
 const corsproxyWisp = (() => {
   try {
     const queryKey = new URLSearchParams(location.search).get('apikey');
-    const stored = JSON.parse(localStorage.getItem('pb.corsproxy.api_key') || 'null');
-    const key = String(queryKey || stored || '').trim();
+    const stored = sessionStorage.getItem('pb.corsproxy.session_api_key') || '';
+    const key = String(queryKey || stored).trim();
     if(!key || !/^https?:$/i.test(location.protocol)) return null;
     const u = new URL('/wisp/', location.href);
     u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';

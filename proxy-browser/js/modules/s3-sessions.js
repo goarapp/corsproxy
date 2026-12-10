@@ -4,33 +4,77 @@
 PB.register('S3Sessions', {
   vercelVaultReady: false,
   vercelVaultChecked: false,
+  apiKeyPromise: null,
 
-  getApiHeaders(){
+  getApiKey(){
     try{
       const queryKey = new URLSearchParams(location.search).get('apikey');
-      if(queryKey) store.set('pb.corsproxy.api_key', queryKey.trim());
+      if(queryKey && /^cpx_[A-Za-z0-9_-]{20,}$/.test(queryKey.trim())){
+        sessionStorage.setItem('pb.corsproxy.session_api_key', queryKey.trim());
+      }
     }catch(_){ }
-    const key = String(store.get('pb.corsproxy.api_key', '') || '').trim();
+    try{return String(sessionStorage.getItem('pb.corsproxy.session_api_key') || '').trim();}catch(_){return '';}
+  },
+
+  getApiHeaders(){
+    const key = this.getApiKey();
     return key ? { 'x-api-key': key } : {};
   },
 
+  setApiKey(value){
+    const key = String(value || '').trim();
+    if(!/^cpx_[A-Za-z0-9_-]{20,}$/.test(key)) throw new Error('Enter a valid corsproxy browser-session API key.');
+    sessionStorage.setItem('pb.corsproxy.session_api_key', key);
+    this.vercelVaultChecked = false;
+    this.vercelVaultReady = false;
+    this.updateStatusUI();
+    return key;
+  },
+
+  async ensureApiKey(){
+    const current = this.getApiKey();
+    if(current) return current;
+    if(this.apiKeyPromise) return this.apiKeyPromise;
+    this.apiKeyPromise = (async () => {
+      const res = await fetch('/api/trpc/apiKey.generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ json: { label: 'Proxy Browser session' } })
+      });
+      const payload = await res.json().catch(() => null);
+      const result = payload && payload.result && payload.result.data;
+      const value = result && result.json !== undefined ? result.json : result;
+      const key = String((value && value.key) || value || '').trim();
+      if(!res.ok || !/^cpx_[A-Za-z0-9_-]{20,}$/.test(key)) throw new Error('Unable to create a browser session API key.');
+      sessionStorage.setItem('pb.corsproxy.session_api_key', key);
+      return key;
+    })().finally(() => { this.apiKeyPromise = null; });
+    return this.apiKeyPromise;
+  },
+
   getSessionIdentity(){
-    let id = store.get('pb.s3.session_id', '');
-    let secret = store.get('pb.s3.session_secret', '');
+    let id = '';
+    let secret = '';
+    try{
+      id = sessionStorage.getItem('pb.s3.session_id') || '';
+      secret = sessionStorage.getItem('pb.s3.session_secret') || '';
+    }catch(_){ }
     if(!id || id.length < 20){
       id = PB.Crypto.randomToken(18); // 144-bit unguessable Session ID
-      store.set('pb.s3.session_id', id);
+      try{ sessionStorage.setItem('pb.s3.session_id', id); }catch(_){ }
     }
     if(!secret || secret.length < 24){
       secret = PB.Crypto.randomToken(24); // 192-bit client-side AES-256-GCM key
-      store.set('pb.s3.session_secret', secret);
+      try{ sessionStorage.setItem('pb.s3.session_secret', secret); }catch(_){ }
     }
     return { id, secret };
   },
 
   setSessionIdentity(id, secret){
-    if(id) store.set('pb.s3.session_id', String(id).trim());
-    if(secret) store.set('pb.s3.session_secret', String(secret).trim());
+    try{
+      if(id) sessionStorage.setItem('pb.s3.session_id', String(id).trim());
+      if(secret) sessionStorage.setItem('pb.s3.session_secret', String(secret).trim());
+    }catch(_){ }
     this.updateStatusUI();
   },
 
@@ -39,6 +83,7 @@ PB.register('S3Sessions', {
   },
 
   async detectVercelVault(){
+    await this.ensureApiKey();
     if(this.vercelVaultChecked) return this.vercelVaultReady;
     this.vercelVaultChecked = true;
     try{
@@ -144,15 +189,26 @@ PB.register('S3Sessions', {
 
   updateStatusUI(msg){
     const el = document.getElementById('s3-status-sub');
-    if(!el) return;
     const { id } = this.getSessionIdentity();
+    const keyInput = document.getElementById('s3-api-key');
+    const apiKey = this.getApiKey();
+    if(keyInput && apiKey && !keyInput.value) keyInput.value = apiKey;
+    if(!el) return;
     const modeLabel = this.vercelVaultReady ? 'corsproxy MEGA session vault' : 'corsproxy MEGA vault unavailable';
-    el.textContent = msg || `${modeLabel} • Isolated ID: ${id.slice(0, 12)}… (AES-256-GCM)`;
+    const identityLabel = apiKey ? 'shared corsproxy API key' : 'API key required';
+    el.textContent = msg || `${modeLabel} • ${identityLabel} • Isolated ID: ${id.slice(0, 12)}… (AES-256-GCM)`;
   },
 
   async init(){
     this.getSessionIdentity();
-    await this.detectVercelVault();
+    try{
+      await this.ensureApiKey();
+      await this.detectVercelVault();
+    }catch(err){
+      this.vercelVaultReady = false;
+      this.updateStatusUI(`Browser session API key unavailable: ${String(err && err.message || err)}`);
+      return;
+    }
     try{
       const q = new URLSearchParams(location.search);
       const sId = q.get('session');

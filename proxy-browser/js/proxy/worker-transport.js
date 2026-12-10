@@ -1068,6 +1068,15 @@ function createWorker(){
 function getWispList(){
   const custom=(state.settings.customWisp||'').trim();
   const base=ENGINE.wispUrls.slice();
+  try{
+    const key = window.PB && PB.S3Sessions && PB.S3Sessions.getApiKey ? PB.S3Sessions.getApiKey() : sessionStorage.getItem('pb.corsproxy.session_api_key');
+    if(key && /^cpx_[A-Za-z0-9_-]{20,}$/.test(String(key)) && /^https?:$/i.test(location.protocol)){
+      const u = new URL('/wisp/', location.href);
+      u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      u.searchParams.set('apikey', String(key));
+      base.unshift(u.href);
+    }
+  }catch(_){ }
   if(custom&&/^wss?:\/\//i.test(custom)){
     const norm=custom.endsWith('/')?custom:(custom+'/');
     return [norm,...base.filter(u=>u!==norm)];

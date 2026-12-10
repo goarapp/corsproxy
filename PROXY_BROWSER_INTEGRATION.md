@@ -8,14 +8,14 @@ The subtree preserves the upstream PWA entrypoint, static assets, Scramjet and t
 
 The only upstream runtime edits are the two seams needed for the combined deployment:
 
-- `proxy-browser/js/modules/s3-sessions.js` reads an API key from `?apikey=` or its local session store and sends `x-api-key` to the corsproxy session adapter.
-- `proxy-browser/js/core/config-and-dom.js` prepends the same-origin `/wisp/` endpoint, with the API key in the WebSocket query string, when the PWA is opened over HTTP(S) with a configured key. The upstream Wisp candidates remain as fallbacks.
+- `proxy-browser/js/modules/s3-sessions.js` creates one API key per browser tab/session through the existing unauthenticated key generator, retains it in `sessionStorage` across reloads, and sends it as `x-api-key` to the corsproxy session adapter.
+- `proxy-browser/js/core/config-and-dom.js` and the worker transport prepend the same-origin `/wisp/` endpoint, with the browser-session API key in the WebSocket query string. The upstream Wisp candidates remain as fallbacks when key generation is unavailable.
 
 ## Mounted PWA
 
 The full PWA is served at `/proxy-browser/` in development and production. Relative assets continue to resolve inside that directory. The upstream service worker registers `./sw.js` with the directory scope, so its Scramjet scope is `/proxy-browser/` rather than the corsproxy application root. The project route manifest includes `/proxy-browser/`, and the main corsproxy navigation links directly to it.
 
-To launch the PWA with the local authenticated Wisp endpoint, open `/proxy-browser/?apikey=YOUR_API_KEY`. The modified client stores that key locally for session calls and builds a same-origin `wss://.../wisp/?apikey=...` endpoint. Users can still enter their own Wisp or proxy configuration through the upstream PWA settings and the existing corsproxy Wisp/CORS/direct-TCP clients.
+Opening `/proxy-browser/` creates a fresh browser-session API key. Reloads in the same tab retain that key; a new tab or browser context creates a different key. An explicit `?apikey=YOUR_API_KEY` can restore a saved browser session, and private S3 resume links include the API key together with the encrypted session ID and client key. The same key authenticates the browser’s Wisp, HTTP compatibility, DoH, proxy-check, and MEGA session calls.
 
 ## Authenticated compatibility APIs
 
@@ -45,7 +45,7 @@ The upstream MIT license and third-party notices remain in the subtree. corsprox
 
 The imported PWA already had a live proxy-feed and self-healing transport path. It now adds an official ProxyScrape machine-readable JSON feed as a fallback when the upstream Goar feed is unavailable. The client accepts only HTTP/HTTPS or SOCKS5 entries with valid ports, at least 85% reported uptime, at most 1.5 seconds reported latency, and elite or anonymous HTTP anonymity. It keeps at most 30 ranked entries and rotates among nodes marked healthy by the client liveness results on each browser transport request. The upstream Goar feed remains the preferred source.
 
-The corsproxy home page now embeds `/proxy-browser/` in an iframe and exposes a full-window link. A generated API key can launch `/proxy-browser/?apikey=...`, which lets the PWA use the same-origin authenticated Wisp endpoint and session adapter. Public free proxies are untrusted third-party infrastructure. The UI and guide state that sensitive traffic should use HTTPS and a user-owned Wisp or proxy configuration instead.
+The corsproxy home page embeds `/proxy-browser/` in an iframe and exposes a full-window link. Each new embedded or full-window browser session creates its own API key, while the homepage’s separate API-key generator remains available for non-browser services. Public free proxies are untrusted third-party infrastructure. The UI and guide state that sensitive traffic should use HTTPS and a user-owned Wisp or proxy configuration instead.
 
 ProxyScrape documents its public API filters and a maximum list size of 2,000 entries. Its maintained MIT-licensed mirror documents JSON metadata including protocol, country, anonymity, uptime, latency, ASN, ISP, and last-checked time. The independent `monosans/proxy-list` documentation also warns that open proxy operators can observe, log, or alter traffic, so the integration does not present free nodes as privacy infrastructure.
 
@@ -60,7 +60,7 @@ Rotation is opt-in. The imported browser now defaults to Wisp or a user-selected
 
 The mounted `/proxy-browser/` route is a full-page PWA. The browser exposes an explicit fullscreen control and requests fullscreen only from that user gesture. The homepage iframe grants fullscreen permission with `allowFullScreen`.
 
-The browser no longer accepts endpoint, bucket, access-key, or secret-key overrides. Session snapshots remain AES-256-GCM encrypted in the browser, while `/api/session` uses the authenticated corsproxy MEGA S3 adapter. The API key is propagated from `?apikey=` and MEGA credentials remain server-side.
+The browser no longer accepts endpoint, bucket, access-key, or secret-key overrides. Session snapshots remain AES-256-GCM encrypted in the browser, while `/api/session` uses the authenticated corsproxy MEGA S3 adapter. A fresh browser-session API key is retained only for that tab/session, can be supplied through `?apikey=`, and is included in private resume links without exposing the key in the status display. MEGA credentials remain server-side.
 
 The maintained Goar feed remains preferred, with ProxyScrape JSON as fallback. The browser stores and displays source, accepted nodes, filtered nodes, last update, and the next three-hour refresh time. Public free-proxy rotation remains opt-in and disabled by default.
 

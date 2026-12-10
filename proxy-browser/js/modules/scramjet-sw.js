@@ -68,7 +68,7 @@ PB.register('ScramjetSW', {
 
       const wispUrl = (state.settings.customWisp && /^wss?:\/\//i.test(state.settings.customWisp))
         ? state.settings.customWisp
-        : (ENGINE.wispUrls[0] || 'wss://wisp.mercurywork.shop/');
+        : ((typeof getWispList === 'function' && getWispList()[0]) || ENGINE.wispUrls[0] || 'wss://wisp.mercurywork.shop/');
 
       this.transport = await this.createTransport(wispUrl);
       const { Controller } = window.$scramjetController;

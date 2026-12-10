@@ -257,7 +257,7 @@ print(data)`;
               <p className="text-xs uppercase tracking-[0.18em] text-primary mb-2">Proxy Browser</p>
               <h2 className="text-2xl font-bold tracking-tight">A browser window inside corsproxy</h2>
               <p className="text-sm text-muted-foreground mt-2 max-w-2xl">
-                The full MIT-licensed Proxy-Browser PWA runs in the mounted window below. Generate an API key, then launch it with <code className="text-foreground">?apikey=</code> to use authenticated Wisp and private session storage.
+                The full MIT-licensed Proxy-Browser PWA runs in the mounted window below. Each new browser session receives a fresh API key shared by its HTTP, reverse-proxy, Wisp, DoH, and session calls.
               </p>
             </div>
             <a href="/proxy-browser/" className="text-sm text-primary hover:underline whitespace-nowrap">Open full window →</a>
@@ -407,12 +407,12 @@ print(data)`;
                     </p>
                   </div>
                   <a
-                    href={`/proxy-browser/?apikey=${encodeURIComponent(generatedKey)}`}
+                    href="/proxy-browser/"
                     target="_blank"
                     rel="noreferrer"
                     className="flex items-center justify-center w-full h-10 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
                   >
-                    Launch authenticated Proxy Browser
+                    Launch new Proxy Browser session
                   </a>
                 </motion.div>
               )}
