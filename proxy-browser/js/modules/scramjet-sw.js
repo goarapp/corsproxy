@@ -121,9 +121,13 @@ PB.register('ScramjetSW', {
   async recoverTransport(){
     if(!this.ready || !this.controller || this.recoveryPromise) return this.recoveryPromise;
     this.recoveryPromise = (async () => {
-      const preferred = state.settings.customWisp && /^wss?:\/\//i.test(state.settings.customWisp)
-        ? state.settings.customWisp
-        : (state.wispUrl || (typeof getWispList === 'function' && getWispList()[0]) || ENGINE.wispUrls[0]);
+      const custom = state.settings.customWisp && /^wss?:\/\//i.test(state.settings.customWisp)
+        ? state.settings.customWisp : '';
+      let preferred = custom || state.wispUrl || '';
+      if(!custom && PB.WispAuto && typeof PB.WispAuto.selectFastest === 'function'){
+        try { preferred = await PB.WispAuto.selectFastest() || preferred; }catch(_){}
+      }
+      preferred = preferred || (typeof getWispList === 'function' && getWispList()[0]) || ENGINE.wispUrls[0];
       if(!preferred) return false;
       const previous = this.transport;
       const next = await this.createTransport(preferred);

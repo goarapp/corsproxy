@@ -145,6 +145,7 @@ function createWorker(){
 
     let wispCandidates=['wss://wisp.mercurywork.shop/'];
     let activeWispIdx=0;
+    let firstPartyRelay=null;
 
     async function followRedirectsIfNeeded(resp,currentUrl,fetchFn){
       let hops=0;
@@ -534,23 +535,42 @@ function createWorker(){
           : targetUrl;
         const isRedditTarget = /^https?:\/\/(?:www\.)?reddit\.com\/(?!login|register)/i.test(relayTarget);
         const altRedditTarget = isRedditTarget ? relayTarget.replace(/^https?:\/\/(?:www\.)?reddit\.com/i, 'https://old.reddit.com') : relayTarget;
-        const relays=[
-          'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(altRedditTarget),
-          'https://api.allorigins.win/raw?url='+encodeURIComponent(altRedditTarget),
-          'https://api.cors.lol/?url='+encodeURIComponent(altRedditTarget),
-          'https://corsproxy.io/?'+encodeURIComponent(relayTarget)
-        ];
-        try{
-          const fastRelay = await Promise.any(relays.map(relayUrl => fetchWithTimeout(async ()=>{
-            const resp = await fetch(relayUrl, {signal: baseOpts.signal});
+        const relayAttempts=[];
+        if(firstPartyRelay){
+          relayAttempts.push(async()=>{
+            const ownRelay = new URL(firstPartyRelay.endpoint, self.location.href);
+            ownRelay.searchParams.set('url', relayTarget);
+            const resp = await fetch(ownRelay.href, {
+              headers: {'x-api-key': firstPartyRelay.apiKey, 'accept': baseOpts.headers?.accept || '*/*'},
+              signal: baseOpts.signal
+            });
             if(resp && resp.ok){
               const validated = await validateNonCaptchaResponse(resp, relayTarget, true);
               validated._viaRelay = true;
               validated._targetUrl = relayTarget;
               return validated;
             }
-            throw new Error('relay non-ok');
-          }, 4500)));
+            throw new Error('first-party relay non-ok');
+          });
+        }
+        const relays=[
+          'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(altRedditTarget),
+          'https://api.allorigins.win/raw?url='+encodeURIComponent(altRedditTarget),
+          'https://api.cors.lol/?url='+encodeURIComponent(altRedditTarget),
+          'https://corsproxy.io/?'+encodeURIComponent(relayTarget)
+        ];
+        relays.forEach((relayUrl)=>relayAttempts.push(async()=>{
+          const resp = await fetch(relayUrl, {signal: baseOpts.signal});
+          if(resp && resp.ok){
+            const validated = await validateNonCaptchaResponse(resp, relayTarget, true);
+            validated._viaRelay = true;
+            validated._targetUrl = relayTarget;
+            return validated;
+          }
+          throw new Error('relay non-ok');
+        }));
+        try{
+          const fastRelay = await Promise.any(relayAttempts.map(attempt => fetchWithTimeout(attempt, 4500)));
           if(fastRelay) return fastRelay;
         }catch(err){
           if(!lastErr || /All promises were rejected/i.test(String(lastErr && lastErr.message || ''))){
@@ -770,6 +790,8 @@ function createWorker(){
       if(m.t==='init'){
         initDonePromise = (async()=>{
         forceRelaxedSsl=m.noSsl===true;
+        firstPartyRelay = m.firstPartyRelay && m.firstPartyRelay.endpoint && m.firstPartyRelay.apiKey
+          ? m.firstPartyRelay : null;
         if(m.cookies&&Array.isArray(m.cookies))cookieJar=m.cookies;
         if(m.customCaPem&&curl&&curl.FS){
           try{
@@ -1105,6 +1127,15 @@ function getWispList(){
   return base;
 }
 
+function getFirstPartyRelay(){
+  try{
+    const profile = sessionStorage.getItem('pb.profile.active') || 'default';
+    const key = window.PB && PB.S3Sessions && PB.S3Sessions.getApiKey ? PB.S3Sessions.getApiKey() : sessionStorage.getItem(`pb.corsproxy.session_api_key.${profile}`);
+    if(!key || !/^cpx_[A-Za-z0-9_-]{20,}$/.test(String(key)) || !/^https?:$/i.test(location.protocol)) return null;
+    return { endpoint: new URL('/api/fetch', location.href).href, apiKey: String(key) };
+  }catch(_){ return null; }
+}
+
 function bootEngine(urls){
   const wispList=Array.isArray(urls)&&urls.length?urls:getWispList();
   const attemptUrl=wispList[0]||'wss://wisp.mercurywork.shop/';
@@ -1149,6 +1180,7 @@ function bootEngine(urls){
       wisp:attemptUrl,wisps:wispList,probes:ENGINE.wispProbes,
       noSsl:Boolean(state.settings.noSsl),
       customCaPem:state.settings.customCaPem||'',
+      firstPartyRelay:getFirstPartyRelay(),
       cookies:state.cookieJar
     });
   }
@@ -1185,6 +1217,7 @@ function ensureProxyWorker(){
       wisp:state.wispUrl||getWispList()[0]||'wss://wisp.mercurywork.shop/',
       noSsl:Boolean(state.settings.noSsl),
       customCaPem:state.settings.customCaPem||'',
+      firstPartyRelay:getFirstPartyRelay(),
       skipProbe:true
     });
   });
