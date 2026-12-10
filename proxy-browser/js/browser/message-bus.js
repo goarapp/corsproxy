@@ -322,6 +322,31 @@ function goHomeAction(){
   if(tab){tab.history=[];tab.histIdx=-1;tab.goHome();}
 }
 
+function closeTopBrowserSurface(){
+  const overlay = Array.from(document.querySelectorAll('.overlay.on')).pop();
+  if(overlay){ overlay.classList.remove('on'); return true; }
+  const page = Array.from(document.querySelectorAll('.page.on')).pop();
+  if(page){ page.classList.remove('on'); return true; }
+  return false;
+}
+
+function handleBrowserBack(){
+  if(closeTopBrowserSurface()) return;
+  goBack();
+}
+
+// Keep one shell history entry so Android hardware/browser back is delivered to
+// the PWA first, then close drawers/pages, then navigate the active tab.
+try{
+  if(!history.state || history.state.pbBrowserShell !== true){
+    history.pushState({pbBrowserShell:true}, '', location.href);
+  }
+  window.addEventListener('popstate', () => {
+    handleBrowserBack();
+    history.pushState({pbBrowserShell:true}, '', location.href);
+  });
+}catch(_){ }
+
 DOM.navBack.onclick=goBack;
 DOM.navFwd.onclick=goForward;
 DOM.navHome.onclick=goHomeAction;

@@ -45,7 +45,7 @@ The upstream MIT license and third-party notices remain in the subtree. corsprox
 
 The imported PWA already had a live proxy-feed and self-healing transport path. It now adds an official ProxyScrape machine-readable JSON feed as a fallback when the upstream Goar feed is unavailable. The client accepts only HTTP/HTTPS or SOCKS5 entries with valid ports, at least 85% reported uptime, at most 1.5 seconds reported latency, and elite or anonymous HTTP anonymity. It keeps at most 30 ranked entries and rotates among nodes marked healthy by the client liveness results on each browser transport request. The upstream Goar feed remains the preferred source.
 
-The corsproxy home page embeds `/proxy-browser/` in an iframe and exposes a full-window link. Each new embedded or full-window browser session creates its own API key, while the homepage’s separate API-key generator remains available for non-browser services. Public free proxies are untrusted third-party infrastructure. The UI and guide state that sensitive traffic should use HTTPS and a user-owned Wisp or proxy configuration instead.
+The browser is now the primary `/` experience and opens directly at `/proxy-browser/`; the integration guide remains available at `/docs` and the service contract at `/openapi.json`. Each browser session creates its own API key. Public free proxies are untrusted third-party infrastructure. The UI and guide state that sensitive traffic should use HTTPS and a user-owned Wisp or proxy configuration instead.
 
 ProxyScrape documents its public API filters and a maximum list size of 2,000 entries. Its maintained MIT-licensed mirror documents JSON metadata including protocol, country, anonymity, uptime, latency, ASN, ISP, and last-checked time. The independent `monosans/proxy-list` documentation also warns that open proxy operators can observe, log, or alter traffic, so the integration does not present free nodes as privacy infrastructure.
 
@@ -65,3 +65,9 @@ The browser no longer accepts endpoint, bucket, access-key, or secret-key overri
 The maintained Goar feed remains preferred, with ProxyScrape JSON as fallback. The browser stores and displays source, accepted nodes, filtered nodes, last update, and the next three-hour refresh time. Public free-proxy rotation remains opt-in and disabled by default.
 
 The corsproxy contract is published at `/openapi.json` and is linked from the browser side menu. It documents HTTP proxying, reverse proxy compatibility, proxy checks, DoH, API-key-only encrypted sessions, the Wisp WebSocket upgrade, and the raw TCP handshake note.
+
+## Device back and agent handoff
+
+The browser shell keeps an app-history entry so Android hardware back and browser back first close the topmost menu, drawer, or management page; when no shell surface is open, back navigates the active tab’s normal history. The same behavior is available from the bottom navigation back button.
+
+The browser menu can copy an AI-agent handoff link. The link contains the profile identifier and that profile’s API key, so opening it in another browser context resumes the same encrypted `/api/session` object, cookies, bookmarks, history, tabs, fingerprint, location, and active proxy metadata. The link is a bearer credential and must be treated like a password. It gives an agent the same browser session for handoff; it does not grant native device control or bypass the API-key and destination safety policies.

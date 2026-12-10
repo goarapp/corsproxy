@@ -103,6 +103,8 @@ PB.register('S3Sessions', {
       bookmarks: state.bookmarks || [],
       history: (state.history || []).slice(0, 200),
       fingerprint: PB.Fingerprint ? PB.Fingerprint.getActive() : null,
+      customLocation: state.customLocation || null,
+      activeProxy: state.activeProxy || '',
       harBundle: bundle
     };
   },
@@ -148,6 +150,16 @@ PB.register('S3Sessions', {
       PB.Fingerprint.current = data.fingerprint;
       store.set('pb.fingerprint', data.fingerprint);
     }
+    if(data.customLocation){
+      state.customLocation = data.customLocation;
+      store.set('s.customlocation', data.customLocation);
+    }
+    if(typeof data.activeProxy === 'string'){
+      state.activeProxy = data.activeProxy;
+      store.set('s.activeproxy', data.activeProxy);
+    }
+    if(typeof updateProxyDropdown === 'function') updateProxyDropdown();
+    if(typeof LocationStudio !== 'undefined' && LocationStudio.updateStatusText) LocationStudio.updateStatusText();
     if(Array.isArray(data.tabs) && data.tabs.length){
       data.tabs.forEach(t => { if(t && t.url && t.url !== 'about:blank') newTab(t.url); });
     }

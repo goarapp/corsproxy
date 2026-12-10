@@ -26,6 +26,19 @@ function openMenu(){
   if($('#desktop-check'))$('#desktop-check').textContent=state.settings.desktop?'ON':'';
 }
 function closeMenu(){DOM.menuSheet.classList.remove('on');}
+async function createAgentHandoffLink(){
+  try{
+    const key = PB.S3Sessions && PB.S3Sessions.getApiKey ? PB.S3Sessions.getApiKey() : '';
+    if(!key){ showError('Session unavailable','The browser session API key is not ready yet.'); return; }
+    const profile = sessionStorage.getItem('pb.profile.active') || 'default';
+    const url = new URL('/proxy-browser/', location.origin);
+    url.searchParams.set('apikey', key);
+    url.searchParams.set('profile', profile);
+    url.searchParams.set('handoff', '1');
+    await navigator.clipboard.writeText(url.href);
+    showError('Handoff link copied','The recipient can open this link to resume the same browser session. Treat it like a password.');
+  }catch(_){ showError('Handoff unavailable','Clipboard access was not granted.'); }
+}
 const developerToolsKey = () => `pb.devtools.${sessionStorage.getItem('pb.profile.active') || 'default'}`;
 function setDeveloperToolsVisible(visible){
   const section = document.getElementById('developer-tools-section');
@@ -66,6 +79,9 @@ async function handleMenuAction(action){
     case 'new-tab':newTab();break;
     case 'new-profile':
       if(PB.Profile) await PB.Profile.newProfile();
+      break;
+    case 'agent-handoff':
+      await createAgentHandoffLink();
       break;
     case 'incognito':
       state.incognito=!state.incognito;
