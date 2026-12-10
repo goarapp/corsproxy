@@ -2,66 +2,28 @@
   "id": "proxy-browser-pwa",
   "name": "Proxy Browser",
   "short_name": "ProxyBrowser",
-  "description": "Fast private web browser PWA",
+  "description": "Fast private in-browser web proxy powered by Scramjet, BareMux, and Wisp.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./index.html",
   "scope": "./",
-  "display": "fullscreen",
-  "display_override": [
-    "fullscreen",
-    "standalone",
-    "minimal-ui"
-  ],
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#0b0f17",
-  "theme_color": "#0b0f17",
-  "categories": [
-    "utilities",
-    "productivity"
-  ],
+  "background_color": "#202124",
+  "theme_color": "#202124",
+  "prefer_related_applications": false,
+  "categories": ["utilities", "productivity", "navigation"],
   "icons": [
-    {
-      "src": "./icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "./icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "shortcuts": [
-    {
-      "name": "New Tab",
-      "short_name": "New Tab",
-      "url": "./index.html"
-    },
-    {
-      "name": "Live Proxies",
-      "short_name": "Proxies",
-      "url": "./proxies.html"
-    }
+    { "name": "New Tab", "short_name": "New Tab", "url": "./index.html" },
+    { "name": "Live Proxies", "short_name": "Proxies", "url": "./proxies.html" },
+    { "name": "Export Session HAR", "short_name": "Export HAR", "url": "./index.html?action=export-har" }
   ]
 }

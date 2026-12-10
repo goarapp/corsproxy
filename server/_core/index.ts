@@ -34,6 +34,7 @@ import { applyWispVersionSelection, normalizeWispRequestPath } from "../wispVers
 import { createReverseProxyHandler, getReverseProxyTarget } from "../reverseProxy";
 import { registerProxyBrowserCompatRoutes } from "../proxyBrowserCompat";
 import { registerMcpRoutes } from "../mcp";
+import { upgradeDeviceBridge } from "../deviceBridge";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -645,6 +646,10 @@ async function startServer() {
   server.on("upgrade", async (req, socket, head) => {
     const requestUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
     const pathname = requestUrl.pathname;
+    if (pathname === "/browser-bridge") {
+      await upgradeDeviceBridge(req, socket, head);
+      return;
+    }
     if (pathname === "/wisp" || pathname.startsWith("/wisp/")) {
       // Wisp clients in the wild use both /wisp and /wisp/. Normalize the
       // extension-less form so the library recognizes it as a Wisp endpoint.

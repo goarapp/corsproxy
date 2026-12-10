@@ -367,8 +367,8 @@
     },
     "/mcp": {
       "post": {
-        "summary": "Authenticated Streamable HTTP MCP browser control",
-        "description": "Send MCP JSON-RPC requests using x-api-key or Authorization: Bearer. The optional profile query parameter selects the profile-scoped Puppeteer browser context. Supported methods include initialize, tools/list, and tools/call for browser_list_tabs, browser_navigate, browser_read_page, browser_click, browser_type, browser_back, and browser_screenshot.",
+        "summary": "Authenticated Streamable HTTP MCP device-browser bridge",
+        "description": "Send MCP JSON-RPC requests using x-api-key or Authorization: Bearer. The optional profile query parameter selects the matching installed PWA device session. The PWA maintains an outbound authenticated WebSocket at /browser-bridge and executes all browser operations locally; the server never launches a browser fallback. If the PWA is disconnected, tools/call returns DEVICE_BROWSER_OFFLINE. Supported methods include initialize, tools/list, and tools/call for browser_list_tabs, browser_navigate, browser_read_page, browser_click, browser_type, browser_back, and browser_screenshot.",
         "parameters": [
           {
             "name": "profile",
@@ -401,10 +401,10 @@
           }
         },
         "responses": {
-          "200": { "description": "MCP JSON-RPC response" },
           "401": { "description": "Missing API key" },
           "403": { "description": "Invalid or inactive API key" },
-          "503": { "description": "API key validation unavailable" }
+          "503": { "description": "API key validation unavailable" },
+          "200": { "description": "MCP JSON-RPC response; tool errors may include DEVICE_BROWSER_OFFLINE or DEVICE_BROWSER_TIMEOUT" }
         }
       }
     },

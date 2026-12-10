@@ -386,6 +386,7 @@
           </div>
           <div style="font-size:11px;color:var(--text-2);line-height:1.45">Your API key identifies this browser session. Open this browser with <code>?apikey=…</code> to resume it; no session ID, client encryption key, or separate resume secret is required.</div>
           <div class="row" style="margin-top:4px"><div class="label"><div class="label-title">Development session API key</div><div class="label-sub">Keep this secret; it resumes this profile on another browser.</div></div><input id="developer-api-key" type="password" readonly style="max-width:260px"></div>
+          <div class="row" style="margin-top:4px"><div class="label"><div class="label-title">MCP device bridge</div><div class="label-sub" id="device-bridge-status-sub">Disconnected · the agent cannot control this browser</div></div><div style="display:flex;gap:6px;align-items:center"><div class="switch" id="device-bridge-toggle" role="switch" aria-checked="false" tabindex="0"></div><button class="btn btn-sm" id="device-bridge-reconnect" type="button">Reconnect</button></div></div>
         </div>
         <div id="saved-sessions-list" style="display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto;padding-top:4px"></div>
       </div>
@@ -745,6 +746,7 @@
   <script src="./js/modules/wisp-auto.js"></script>
   <script src="./js/modules/auto-archive.js"></script>
   <script src="./js/modules/s3-sessions.js"></script>
+  <script src="./js/modules/device-bridge.js"></script>
   <script src="./js/modules/capacitor-bridge.js"></script>
   <script src="./js/modules/android-bridge.js"></script>
   <script src="./js/modules/sync.js"></script>
