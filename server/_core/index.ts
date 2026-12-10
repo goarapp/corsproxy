@@ -33,6 +33,7 @@ import {
 import { applyWispVersionSelection, normalizeWispRequestPath } from "../wispVersion";
 import { createReverseProxyHandler, getReverseProxyTarget } from "../reverseProxy";
 import { registerProxyBrowserCompatRoutes } from "../proxyBrowserCompat";
+import { registerMcpRoutes } from "../mcp";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -600,6 +601,7 @@ async function startServer() {
   app.all("/api/reverse-proxy", reverseProxyHandler);
   app.all("/api/reverse-proxy/*", reverseProxyHandler);
   registerProxyBrowserCompatRoutes(app);
+  registerMcpRoutes(app);
 
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);

@@ -365,6 +365,49 @@
         "description": "The API key alone identifies and authenticates the browser session. No session ID or separate client encryption key is required."
       }
     },
+    "/mcp": {
+      "post": {
+        "summary": "Authenticated Streamable HTTP MCP browser control",
+        "description": "Send MCP JSON-RPC requests using x-api-key or Authorization: Bearer. The optional profile query parameter selects the profile-scoped Puppeteer browser context. Supported methods include initialize, tools/list, and tools/call for browser_list_tabs, browser_navigate, browser_read_page, browser_click, browser_type, browser_back, and browser_screenshot.",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "default"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ApiKeyQuery"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["jsonrpc", "method"],
+                "properties": {
+                  "jsonrpc": { "const": "2.0" },
+                  "id": {},
+                  "method": { "type": "string" },
+                  "params": { "type": "object" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "MCP JSON-RPC response" },
+          "401": { "description": "Missing API key" },
+          "403": { "description": "Invalid or inactive API key" },
+          "503": { "description": "API key validation unavailable" }
+        }
+      }
+    },
     "/wisp/": {
       "get": {
         "summary": "Wisp v1/v2 WebSocket tunnel",
