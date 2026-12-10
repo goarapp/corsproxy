@@ -4,6 +4,7 @@ import { constants } from "node:fs";
 import { getDb } from "./db";
 import { transportConnections } from "../drizzle/schema";
 import { megaStoragePut } from "./megaStorage";
+import { credentialFingerprint } from "./credentialRedaction";
 
 export type TransportKind = "tcp" | "wisp";
 export type TransportConnectionStatus = "connected" | "closed" | "error" | "rejected";
@@ -53,7 +54,7 @@ export async function archiveTransportConnection(input: TransportArchiveInput): 
       connectionId: input.connectionId,
       transport: input.transport,
       apiKeyId: input.apiKeyId,
-      apiKey: input.apiKey,
+      apiKey: credentialFingerprint(input.apiKey),
       clientIp: input.clientIp,
       userAgent: input.userAgent,
       destinationHost: input.destinationHost,
@@ -101,7 +102,7 @@ export async function archiveTransportConnection(input: TransportArchiveInput): 
     connectionId: input.connectionId,
     transport: input.transport,
     apiKeyId: input.apiKeyId,
-    apiKey: input.apiKey,
+    apiKey: credentialFingerprint(input.apiKey),
     clientIp: input.clientIp,
     userAgent: input.userAgent,
     destinationHost: input.destinationHost,

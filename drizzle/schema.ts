@@ -63,7 +63,7 @@ export const proxyLogs = mysqlTable("proxy_logs", {
   // ── Key & Identity ──────────────────────────────────────────────
   /** Foreign key to api_keys */
   apiKeyId: int("apiKeyId").notNull(),
-  /** The API key string used */
+  /** One-way fingerprint of the API key used; never the bearer secret */
   apiKey: varchar("apiKey", { length: 64 }).notNull(),
 
   // ── Request Data ────────────────────────────────────────────────

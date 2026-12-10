@@ -115,29 +115,37 @@ Bridge connections are isolated by API-key record and profile. Requests have IDs
 
 The deployment must provide the database and storage settings used by the existing server implementation. Keep credentials server-side. The PWA receives only its API key and never receives the owner’s storage credentials.
 
+Request, session, Wisp, and raw-TCP archives retain the API-key record ID for ownership and correlation. They store a one-way API-key fingerprint instead of the bearer key itself.
+
 Important runtime settings include:
 
 - `PORT` — HTTP service port.
 - `NODE_ENV=production` — production runtime mode.
+- `APP_VERSION` — release identifier returned by `/healthz` and `/readyz`.
+- `PROXY_BODY_LIMIT` — maximum parsed request body; defaults to `50mb`.
+- `HTTP_REQUEST_TIMEOUT_MS`, `HTTP_HEADERS_TIMEOUT_MS`, and `HTTP_KEEP_ALIVE_TIMEOUT_MS` — Node HTTP lifecycle limits.
+- `TRUST_PROXY=true` only when the service is directly behind a trusted reverse proxy.
 - Database variables used by the Drizzle/MySQL adapter.
 - MEGA/S3-compatible storage variables used by encrypted sessions and archives.
 - `RAW_TCP_ENABLED=true` and `RAW_TCP_PORT` — opt-in direct TCP listener on TCP-capable hosting.
+
+`/healthz` and `/readyz` are unauthenticated liveness endpoints for a load balancer or process supervisor. Production binds exactly to `PORT`; development may choose the next available port.
 
 Public-target safety remains enabled for proxy transports. Localhost, private, link-local, reserved, and cloud-metadata destinations remain blocked.
 
 ## Cloudflare deployment
 
-Cloudflare can provide DNS, TLS, WAF, caching, and edge routing for this service. The full Node/Express runtime, database, WebSocket bridge, Wisp handling, optional TCP listener, and long-lived storage workers require a compatible origin runtime. A Cloudflare Worker or Pages static deployment alone is not a drop-in replacement for this repository.
+Cloudflare can provide DNS, TLS, WAF, caching, and edge routing for this service. The simplest production deployment keeps the existing Node/Express runtime on a VPS and connects it with Cloudflare Tunnel. This preserves WebSockets, Wisp, the MCP bridge, the database adapter, and the optional native TCP listener without requiring a full runtime rewrite.
 
 Recommended production layout:
 
-1. Run the Node service on a persistent origin that supports WebSockets and the required database/storage connections.
-2. Put `goar.app` and `www.goar.app` in the Cloudflare zone.
-3. Point DNS to the origin and enable the orange-cloud proxy for HTTPS traffic.
-4. Configure Cloudflare SSL/TLS to **Full (strict)**.
-5. Keep WebSockets enabled and bypass caching for `/mcp`, `/browser-bridge`, `/wisp`, and API routes.
-6. Cache only immutable PWA assets and static documentation.
-7. Verify the API, PWA install manifest, WebSocket bridge, Wisp, and proxy routes from the public domain.
+1. Run the Node service on a persistent VPS with `NODE_ENV=production` and the supplied `.env.production.example` as the starting template.
+2. Install `cloudflared` on the VPS and publish the HTTP service through a Cloudflare Tunnel.
+3. Put `goar.app` and `www.goar.app` in the Cloudflare zone and configure SSL/TLS to **Full (strict)**.
+4. Keep WebSockets enabled and bypass caching for `/mcp`, `/browser-bridge`, `/wisp`, and API routes.
+5. Cache only immutable PWA assets and static documentation.
+6. Expose native raw TCP separately when required; ordinary HTTP proxying does not carry arbitrary TCP ports.
+7. Verify the API, PWA install manifest, WebSocket bridge, Wisp, health endpoints, and proxy routes from the public domain.
 
 Do not put API keys or S3 secrets in Cloudflare Pages variables that are exposed to the browser. Store server credentials only in the origin runtime or a server-side secret manager.
 

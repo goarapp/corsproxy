@@ -2,6 +2,7 @@ import { getDb } from "./db";
 import { proxyLogs, type InsertProxyLog } from "../drizzle/schema";
 import { megaStoragePut } from "./megaStorage";
 import { nanoid } from "nanoid";
+import { credentialFingerprint } from "./credentialRedaction";
 
 /**
  * Safely stringify an object to JSON, returning null on failure.
@@ -171,7 +172,7 @@ export async function logProxyRequest(entry: FullProxyLogEntry): Promise<void> {
       logId,
       timestamp: new Date().toISOString(),
       apiKeyId: entry.apiKeyId,
-      apiKey: entry.apiKey,
+      apiKey: credentialFingerprint(entry.apiKey),
       method: entry.method,
       targetUrl: entry.targetUrl,
       rawTargetUrl: entry.rawTargetUrl,
@@ -266,7 +267,7 @@ export async function logProxyRequest(entry: FullProxyLogEntry): Promise<void> {
 
     const record: InsertProxyLog = {
       apiKeyId: entry.apiKeyId,
-      apiKey: entry.apiKey,
+      apiKey: credentialFingerprint(entry.apiKey),
       method: entry.method,
       targetUrl: entry.targetUrl,
       rawTargetUrl: entry.rawTargetUrl,

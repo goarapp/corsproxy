@@ -133,10 +133,26 @@ async function startServer() {
   const app = express();
   const server = createServer(app);
   let rawTcpRelay: RawTcpRelay | null = null;
-  // No size limit on body parsing — capture everything
-  app.use(express.json({ limit: "500mb" }));
-  app.use(express.urlencoded({ limit: "500mb", extended: true }));
-  app.use(express.raw({ limit: "500mb", type: "*/*" }));
+  const bodyLimit = process.env.PROXY_BODY_LIMIT || "50mb";
+  app.disable("x-powered-by");
+  app.set("trust proxy", process.env.TRUST_PROXY === "true");
+  server.requestTimeout = Number(process.env.HTTP_REQUEST_TIMEOUT_MS || 120_000);
+  server.headersTimeout = Number(process.env.HTTP_HEADERS_TIMEOUT_MS || 30_000);
+  server.keepAliveTimeout = Number(process.env.HTTP_KEEP_ALIVE_TIMEOUT_MS || 65_000);
+  server.maxHeadersCount = 2000;
+
+  app.get(["/healthz", "/readyz"], (_req, res) => {
+    res.status(200).json({
+      status: "ok",
+      service: "corsproxy",
+      uptimeSeconds: Math.floor(process.uptime()),
+      version: process.env.APP_VERSION || "unknown",
+    });
+  });
+
+  app.use(express.json({ limit: bodyLimit }));
+  app.use(express.urlencoded({ limit: bodyLimit, extended: true }));
+  app.use(express.raw({ limit: bodyLimit, type: "*/*" }));
 
   // ── CORS Proxy Endpoint ──────────────────────────────────────────────
   const proxyHandler = async (req: express.Request, res: express.Response) => {
@@ -621,8 +637,10 @@ async function startServer() {
     serveStatic(app);
   }
 
-  const preferredPort = parseInt(process.env.PORT || "3000");
-  const port = await findAvailablePort(preferredPort);
+  const preferredPort = parseInt(process.env.PORT || "3000", 10);
+  const port = process.env.NODE_ENV === "development"
+    ? await findAvailablePort(preferredPort)
+    : preferredPort;
 
   if (port !== preferredPort) {
     console.log(`Port ${preferredPort} is busy, using port ${port} instead`);
@@ -765,6 +783,17 @@ async function startServer() {
       }
     }
   });
+
+  const shutdown = async (signal: string) => {
+    console.log(`[Shutdown] Received ${signal}; draining connections`);
+    await Promise.allSettled([
+      rawTcpRelay?.stop() ?? Promise.resolve(),
+      new Promise<void>(resolve => server.close(() => resolve())),
+    ]);
+    process.exit(0);
+  };
+  process.once("SIGTERM", () => void shutdown("SIGTERM"));
+  process.once("SIGINT", () => void shutdown("SIGINT"));
 
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/ (with Wisp WebSocket service at /wisp/)`);

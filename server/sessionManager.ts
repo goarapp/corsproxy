@@ -2,6 +2,7 @@ import { nanoid } from "nanoid";
 import { getDb } from "./db";
 import { proxySessions, type InsertProxySession } from "../drizzle/schema";
 import { megaStoragePut } from "./megaStorage";
+import { credentialFingerprint } from "./credentialRedaction";
 
 const SESSION_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 const activeSessions = new Map<string, SessionData>();
@@ -142,7 +143,7 @@ async function flushSession(sessionId: string): Promise<void> {
     const endedAt = new Date();
     const sessionPayload = {
       sessionId: session.sessionId,
-      apiKey: session.apiKey,
+      apiKey: credentialFingerprint(session.apiKey),
       logIds: session.logIds,
       events: session.events,
       requestCount: session.logIds.length,
@@ -161,7 +162,7 @@ async function flushSession(sessionId: string): Promise<void> {
     // Save to database
     const record: InsertProxySession = {
       apiKeyId: session.apiKeyId,
-      apiKey: session.apiKey,
+      apiKey: credentialFingerprint(session.apiKey),
       sessionId: session.sessionId,
       logIds: JSON.stringify(session.logIds),
       s3Url: s3Url,

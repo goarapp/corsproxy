@@ -404,12 +404,23 @@ function createWorker(){
       const targetUrl=sanitizeTargetUrl(rawTargetUrl);
       let lastErr=null;
       const _isSubresource = Boolean(baseOpts && baseOpts._isSubresource);
+      const _profileScoped = Boolean(baseOpts && baseOpts._profileScoped);
       const normProxy=normalizeProxyForLibcurl(proxyUrl);
       const hasValidProxy=Boolean(
         normProxy &&
         /^(https?|socks5h?|socks4a?):\/\//i.test(normProxy) &&
         !/^socks5h?:\/\/(?:198\.8\.|64\.44\.|209\.107\.|69\.16\.)/i.test(normProxy)
       );
+
+      // A profile-scoped request must never silently change egress identity.
+      // The caller can explicitly choose a new proxy before retrying, but this
+      // transport layer must not bypass the active profile proxy on its own.
+      if(_profileScoped && !hasValidProxy){
+        throw new Error('PROFILE_PROXY_UNAVAILABLE: active profile proxy is missing or invalid');
+      }
+      if(_profileScoped && !curl){
+        throw new Error('PROFILE_PROXY_UNAVAILABLE: libcurl transport is not ready');
+      }
 
       const fetchWithTimeout = (fn, ms) => Promise.race([
         fn(),
@@ -425,7 +436,14 @@ function createWorker(){
             return await validateNonCaptchaResponse(resp, targetUrl, false, _isSubresource);
           }catch(err){
             lastErr=err;
+            if(_profileScoped){
+              throw new Error('PROFILE_PROXY_FAILED: selected profile proxy failed; no direct or relay fallback was used', {cause:err});
+            }
           }
+        }
+
+        if(_profileScoped){
+          throw new Error('PROFILE_PROXY_FAILED: selected profile proxy could not be used');
         }
 
         try{
@@ -922,7 +940,8 @@ function createWorker(){
           const opts={
             method:reqMethod,
             headers:mergedHdrs,
-            _isSubresource:Boolean(m.isSubresource)
+            _isSubresource:Boolean(m.isSubresource),
+            _profileScoped:Boolean(m.proxy && !String(m.proxy).startsWith('loc:'))
           };
           if(m.body!==undefined&&m.body!==null&&reqMethod!=='GET'&&reqMethod!=='HEAD')opts.body=m.body;
           if(m.cookies){
@@ -1010,7 +1029,8 @@ function createWorker(){
           const opts={
             method:m.method||'GET',
             headers:hdrs,
-            signal:ac.signal
+            signal:ac.signal,
+            _profileScoped:Boolean(m.proxy && !String(m.proxy).startsWith('loc:'))
           };
           if(m.dnt)opts.headers['DNT']='1';
           if(m.method&&m.method.toUpperCase()!=='GET'&&m.method.toUpperCase()!=='HEAD'){
